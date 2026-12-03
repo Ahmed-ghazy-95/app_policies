@@ -3,39 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Privacy Policy - Islam Adhan and Adhkar</title>
 <style>
-body{margin:0;background:#fff;color:#111;font-family:system-ui,"Noto Naskh Arabic",Arial,sans-serif;line-height:1.9;text-align:center}
-main{max-width:760px;margin:0 auto;padding:2rem 1rem 3rem}
-h1{font-size:2.4rem;margin:1rem 0 .25rem}
-h2{font-size:2rem;font-weight:600;margin:0 0 .5rem}
-.meta{font-size:1.2rem;margin:0 0 2.5rem;color:#333}
-section{text-align:start;margin:0 0 2rem}
-h3{font-size:1.6rem;margin:0 0 .5rem}
-p,li{font-size:1.4rem;margin:0 0 .6rem;overflow-wrap:anywhere;word-break:break-word}
-ul{margin:0 0 .8rem;padding-inline-start:1.6rem}
-a{color:#0b5d3b}
-a[href^="mailto:"]{font-size:1.2rem;direction:ltr;unicode-bidi:embed;display:inline-block}
-a.btn{display:inline-block;min-width:60%;padding:1rem 2rem;font-size:1.6rem;font-weight:700;color:#fff;background:#0b5d3b;border-radius:12px;text-decoration:none;margin-top:1rem}
-a.btn:focus,a.btn:hover{outline:4px solid #111}
-[hidden]{display:none}
+:root{--ink:#111;--muted:#454b45;--brand:#0b5d3b;--brand-dark:#084a2f;--line:#dde3dd;--bg:#f3f6f3}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Naskh Arabic","Segoe UI",Arial,sans-serif;font-size:18px;line-height:1.75}
+.wrap{max-width:720px;margin:0 auto;padding:1.25rem 1rem 3rem}
+.skip{position:absolute;inset-inline-start:-9999px;top:0;background:#fff;color:var(--ink);padding:.6rem 1rem;border-radius:8px;z-index:9}
+.skip:focus{inset-inline-start:1rem;top:.5rem;outline:3px solid var(--ink)}
+header{text-align:center;padding:.25rem 0 .75rem}
+h1{font-size:1.9rem;line-height:1.3;margin:.2rem 0 .3rem}
+.app{font-size:1.15rem;font-weight:700;color:var(--brand);margin:0 0 .25rem}
+.meta{font-size:.95rem;color:var(--muted);margin:0}
+.lang{display:flex;justify-content:center;gap:.5rem;margin:1rem 0 .25rem}
+.lang button{font:inherit;font-size:1rem;padding:.5rem 1.15rem;border-radius:999px;border:2px solid var(--brand);background:#fff;color:var(--brand);cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.lang button:hover{background:var(--brand-dark);color:#fff}
+.lang button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main section{background:#fff;border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.15rem;margin:0 0 .9rem;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+h2{font-size:1.2rem;line-height:1.45;margin:0 0 .5rem}
+p,li{overflow-wrap:anywhere}
+p{margin:0 0 .55rem}
+ul{margin:0;padding-inline-start:1.3rem}
+li{margin:0 0 .45rem}
+a{color:var(--brand);text-decoration:underline;text-underline-offset:2px}
+.url{display:block;direction:ltr;unicode-bidi:embed;font-size:.95rem;word-break:break-all;margin-top:.35rem}
+a[href^="mailto:"]{font-size:1rem;direction:ltr;unicode-bidi:embed;display:inline-block;overflow-wrap:anywhere}
+a.btn{display:block;width:100%;text-align:center;padding:1rem;font-size:1.1rem;font-weight:700;color:#fff;background:var(--brand);border-radius:14px;text-decoration:none;margin-top:.9rem}
+a.btn:hover{background:var(--brand-dark)}
+a.btn:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+footer{text-align:center;font-size:.85rem;color:var(--muted);margin-top:1.5rem}
+[hidden]{display:none!important}
+@media (max-width:360px){body{font-size:17px}h1{font-size:1.6rem}}
 </style>
 </head>
 <body>
-<main>
+<a class="skip" id="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<header>
 <h1 id="t1">Privacy Policy</h1>
-<h2 id="t2">Islam Adhan and Adhkar</h2>
-
+<p class="app" id="t2">Islam Adhan and Adhkar</p>
+<p class="meta" id="meta">Last updated: December 3, 2026</p>
+<div class="lang" role="group" aria-label="Language / اللغة">
+<button type="button" id="btnEn" aria-pressed="true">English</button>
+<button type="button" id="btnAr" aria-pressed="false" lang="ar">العربية</button>
+</div>
+</header>
+<main id="main">
 <div id="en">
-<p class="meta">Last updated: December 3, 2026</p>
-
 <section>
-<h3>1. About the app</h3>
+<h2>1. About the app</h2>
 <p>Islam Adhan and Adhkar shows prayer times and plays the adhan and azkar. This policy explains briefly what the app does with your data.</p>
 </section>
 
 <section>
-<h3>2. We do not collect your personal data</h3>
+<h2>2. We do not collect your personal data</h2>
 <ul>
 <li>The app asks for no account, no name, no email address and no phone number.</li>
 <li>We keep no personal data on our servers, and we do not sell it or share it with anyone.</li>
@@ -43,12 +67,12 @@ a.btn:focus,a.btn:hover{outline:4px solid #111}
 </section>
 
 <section>
-<h3>3. Location</h3>
+<h2>3. Location</h2>
 <p>Location is used only for prayer times and qibla. You can let the app detect it, or enter your city yourself. Your location stays on your device and is not sent anywhere.</p>
 </section>
 
 <section>
-<h3>4. Permissions</h3>
+<h2>4. Permissions</h2>
 <p>The app asks for a few permissions, each for one purpose:</p>
 <ul>
 <li>Location: prayer times and qibla.</li>
@@ -62,45 +86,46 @@ a.btn:focus,a.btn:hover{outline:4px solid #111}
 </section>
 
 <section>
-<h3>5. Ads and analytics</h3>
+<h2>5. Ads and analytics</h2>
 <p>No ads, no analytics, no tracking.</p>
 </section>
 
 <section>
-<h3>6. Google services</h3>
+<h2>6. Google services</h2>
 <ul>
-<li>Firebase Remote Config: when the app opens, it reads a small configuration so it can show an update notice when a newer version is on Google Play. Google receives the app package name, the Firebase app ID, the app version, the Android version, the device language, country and time zone, a random installation ID for the installation rather than for you, and your IP address as with any internet request. We receive no personal data, and none of it is used for ads or analytics. https://firebase.google.com/support/privacy</li>
+<li>Firebase Remote Config: when the app opens, it reads a small configuration so it can show an update notice when a newer version is on Google Play. Google receives the app package name, the Firebase app ID, the app version, the Android version, the device language, country and time zone, a random installation ID for the installation rather than for you, and your IP address as with any internet request. We receive no personal data, and none of it is used for ads or analytics. <a class="url" href="https://firebase.google.com/support/privacy">https://firebase.google.com/support/privacy</a></li>
 <li>Google Play: handles install and update data under its own policy.</li>
 <li>Download server: logs your IP address as any internet connection does. We do not use it to track you.</li>
 </ul>
 </section>
 
 <section>
-<h3>7. Children</h3>
+<h2>7. Children</h2>
 <p>The app is intended for a general audience. We do not knowingly collect personal data from children.</p>
 </section>
 
 <section>
-<h3>8. Deleting your data</h3>
+<h2>8. Deleting your data</h2>
 <p>All your data stays on your device and is deleted by uninstalling the app or clearing its data. We hold no data. For any request, email us.</p>
 </section>
 
 <section>
-<h3>9. Changes and contact</h3>
+<h2>9. Changes and contact</h2>
 <p>We may update this policy when we add features; the new version appears here with its date. For any question: <a href="mailto:ahmed.ghazy.developer@gmail.com">ahmed.ghazy.developer@gmail.com</a></p>
+<a class="btn" href="mailto:ahmed.ghazy.developer@gmail.com">Email us</a>
 </section>
 </div>
 
-<div id="ar" hidden>
-<p class="meta">آخر تحديث: 3 ديسمبر 2026</p>
 
+
+<div id="ar" hidden lang="ar" dir="rtl">
 <section>
-<h3>1. عن التطبيق</h3>
+<h2>1. عن التطبيق</h2>
 <p>«إسلام أذان وأذكار» يعرض مواقيت الصلاة ويشغّل الأذان والأذكار. وتوضح هذه السياسة باختصار ما يفعله التطبيق ببياناتك.</p>
 </section>
 
 <section>
-<h3>2. لا نجمع بياناتك الشخصية</h3>
+<h2>2. لا نجمع بياناتك الشخصية</h2>
 <ul>
 <li>لا يطلب التطبيق حسابًا ولا اسمًا ولا بريدًا إلكترونيًا ولا رقم هاتف.</li>
 <li>لا نحفظ بيانات شخصية على خوادمنا، ولا نبيعها ولا نشاركها مع أي جهة.</li>
@@ -108,12 +133,12 @@ a.btn:focus,a.btn:hover{outline:4px solid #111}
 </section>
 
 <section>
-<h3>3. الموقع</h3>
+<h2>3. الموقع</h2>
 <p>يُستخدم الموقع لمواقيت الصلاة والقبلة فقط. ويمكنك السماح للتطبيق بتحديد موقعك، أو إدخال مدينتك بنفسك. ويظل موقعك على جهازك ولا يُرسل إلى أي مكان.</p>
 </section>
 
 <section>
-<h3>4. الأذونات</h3>
+<h2>4. الأذونات</h2>
 <p>يطلب التطبيق أذونات قليلة، كل إذن لغرض واحد:</p>
 <ul>
 <li>الموقع: مواقيت الصلاة والقبلة.</li>
@@ -127,51 +152,72 @@ a.btn:focus,a.btn:hover{outline:4px solid #111}
 </section>
 
 <section>
-<h3>5. الإعلانات والتحليلات</h3>
+<h2>5. الإعلانات والتحليلات</h2>
 <p>لا إعلانات، ولا أدوات تحليل، ولا تتبّع.</p>
 </section>
 
 <section>
-<h3>6. خدمات من جوجل</h3>
+<h2>6. خدمات من جوجل</h2>
 <ul>
-<li>Firebase Remote Config: عند فتح التطبيق يقرأ إعدادات صغيرة لعرض تنبيه تحديث عند توفر إصدار أحدث على Google Play. ويتلقى Google اسم حزمة التطبيق، ومعرّف تطبيق Firebase، وإصدار التطبيق، وإصدار أندرويد، ولغة الجهاز وبلده ومنطقته الزمنية، ومعرّف تثبيت عشوائي يخص التثبيت لا شخصك، وعنوان IP الخاص بك كما في أي اتصال بالإنترنت. ولا نتلقى أي بيانات شخصية، ولا يُستخدم شيء من ذلك للإعلانات أو التحليل. https://firebase.google.com/support/privacy</li>
+<li>Firebase Remote Config: عند فتح التطبيق يقرأ إعدادات صغيرة لعرض تنبيه تحديث عند توفر إصدار أحدث على Google Play. ويتلقى Google اسم حزمة التطبيق، ومعرّف تطبيق Firebase، وإصدار التطبيق، وإصدار أندرويد، ولغة الجهاز وبلده ومنطقته الزمنية، ومعرّف تثبيت عشوائي يخص التثبيت لا شخصك، وعنوان IP الخاص بك كما في أي اتصال بالإنترنت. ولا نتلقى أي بيانات شخصية، ولا يُستخدم شيء من ذلك للإعلانات أو التحليل. <a class="url" href="https://firebase.google.com/support/privacy">https://firebase.google.com/support/privacy</a></li>
 <li>Google Play: يعالج بيانات التنزيل والتحديث بحسب سياسته.</li>
 <li>خادم التنزيل: يسجّل عنوان IP الخاص بك كما في أي اتصال بالإنترنت، ولا نستخدمه لتتبّعك.</li>
 </ul>
 </section>
 
 <section>
-<h3>7. الأطفال</h3>
+<h2>7. الأطفال</h2>
 <p>التطبيق موجّه لجمهور عام، ولا نجمع بيانات شخصية من الأطفال عن قصد.</p>
 </section>
 
 <section>
-<h3>8. حذف البيانات</h3>
+<h2>8. حذف البيانات</h2>
 <p>تبقى كل بياناتك على جهازك، وتُحذف عند حذف التطبيق أو مسح بياناته. ولا نحتفظ بأي بيانات. ولأي طلب، راسلنا على البريد.</p>
 </section>
 
 <section>
-<h3>9. التغييرات والتواصل</h3>
+<h2>9. التغييرات والتواصل</h2>
 <p>قد نحدّث هذه السياسة عند إضافة ميزات، وتظهر النسخة الجديدة هنا مع تاريخها. ولأي سؤال: <a href="mailto:ahmed.ghazy.developer@gmail.com">ahmed.ghazy.developer@gmail.com</a></p>
+<a class="btn" href="mailto:ahmed.ghazy.developer@gmail.com">راسلنا بالبريد</a>
 </section>
 </div>
 
-<a class="btn" id="btn" href="mailto:ahmed.ghazy.developer@gmail.com">Contact us</a>
-</main>
 
+</main>
+<footer id="foot">Islam Adhan and Adhkar</footer>
+</div>
 <script>
 (function(){
-  var lang=(navigator.language||"").toLowerCase();
-  if(lang.indexOf("ar")===0){
-    var d=document.documentElement;
-    d.lang="ar";d.dir="rtl";
-    document.title="سياسة الخصوصية - إسلام أذان وأذكار";
-    document.getElementById("t1").textContent="سياسة الخصوصية";
-    document.getElementById("t2").textContent="إسلام أذان وأذكار";
-    document.getElementById("btn").textContent="تواصل معنا";
-    document.getElementById("en").hidden=true;
-    document.getElementById("ar").hidden=false;
+  var en=document.getElementById("en"),ar=document.getElementById("ar"),
+      bEn=document.getElementById("btnEn"),bAr=document.getElementById("btnAr"),
+      root=document.documentElement;
+  function setMeta(l){
+    var isAr=(l==="ar");
+    root.lang=l;root.dir=isAr?"rtl":"ltr";
+    document.title=isAr?"سياسة الخصوصية - إسلام أذان وأذكار":"Privacy Policy - Islam Adhan and Adhkar";
+    document.getElementById("t1").textContent=isAr?"سياسة الخصوصية":"Privacy Policy";
+    document.getElementById("t2").textContent=isAr?"إسلام أذان وأذكار":"Islam Adhan and Adhkar";
+    document.getElementById("meta").textContent=isAr?"آخر تحديث: 3 ديسمبر 2026":"Last updated: December 3, 2026";
+    document.getElementById("skip").textContent=isAr?"انتقل إلى المحتوى":"Skip to content";
+    document.getElementById("skip").setAttribute("href","#main");
+    bEn.setAttribute("aria-pressed",isAr?"false":"true");
+    bAr.setAttribute("aria-pressed",isAr?"true":"false");
+    en.hidden=isAr;ar.hidden=!isAr;
   }
+  function pick(){
+    var saved=null;
+    try{saved=localStorage.getItem("policyLang");}catch(e){}
+    if(saved==="ar"||saved==="en")return saved;
+    var l=(navigator.language||"en").toLowerCase();
+    return l.indexOf("ar")===0?"ar":"en";
+  }
+  function choose(l){
+    try{localStorage.setItem("policyLang",l);}catch(e){}
+    setMeta(l);
+  }
+  bEn.addEventListener("click",function(){choose("en");});
+  bAr.addEventListener("click",function(){choose("ar");});
+  setMeta(pick());
 })();
 </script>
 </body>
