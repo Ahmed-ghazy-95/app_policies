@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "3.0"
+local CURRENT_VERSION = "3.1"
 local HOSTS = _G.YT_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/youtube-text/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/youtube-text/",
@@ -171,6 +171,13 @@ function report(lines)
   return lastReport
 end
 
+function desktopHeaders()
+  local h = HashMap()
+  h.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+  h.put("Accept-Language", "ar,en;q=0.9")
+  return h
+end
+
 function extractText(link, callback)
   local id = videoId(link)
   if not id then
@@ -178,7 +185,7 @@ function extractText(link, callback)
     return
   end
   local pageUrl = "https://www.youtube.com/watch?v=" .. id .. "&hl=ar"
-  Http.get(pageUrl, function(code, page)
+  Http.get(pageUrl, desktopHeaders(), function(code, page)
     local lines = { "الرابط: " .. id }
     if code ~= 200 or not page or #page < 200 then
       table.insert(lines, "الصفحة: " .. tostring(code) .. " / " .. tostring(page and #page or 0))
@@ -187,28 +194,34 @@ function extractText(link, callback)
     end
     table.insert(lines, "الصفحة: " .. tostring(code) .. " / " .. #page)
     local base = page:match('"captionTracks":%s*%[.-"baseUrl":"(.-)"')
-    if not base then
+    if base then
+      table.insert(lines, "فيه ترجمات: أيوه")
+    else
       table.insert(lines, "فيه ترجمات: لأ")
-      if page:find('"playabilityStatus":%s*{%s*"status":"ERROR"') or page:find('"status":"UNPLAYABLE"') then
-        table.insert(lines, "الفيديو مش متاح للتحميل من هنا")
-      end
-      callback(nil, report(lines))
+    end
+    local function tryPanel()
+      transcriptFromPanel(page, function(text3, err3)
+        if text3 then
+          callback(text3, nil)
+        else
+          table.insert(lines, err3 or "لوحة النص فشلت")
+          callback(nil, report(lines))
+        end
+      end)
+    end
+    if not base then
+      tryPanel()
       return
     end
-    table.insert(lines, "فيه ترجمات: أيوه")
     base = unescapeText(base)
     if base:sub(1, 1) == "/" then base = "https://www.youtube.com" .. base end
     local function fetchFile(suffix, done)
-      Http.get(base .. suffix, function(code2, body)
+      Http.get(base .. suffix, desktopHeaders(), function(code2, body)
         local size = body and #body or 0
         table.insert(lines, "ملف النص" .. suffix .. ": " .. tostring(code2) .. " / " .. size)
         if code2 == 200 and body and size > 10 then
           local text = parseCaptions(body)
-          if text then
-            done(text)
-          else
-            done(nil)
-          end
+          done(text)
         else
           done(nil)
         end
@@ -217,94 +230,16 @@ function extractText(link, callback)
     fetchFile("", function(text)
       if text then
         callback(text, nil)
-      else
-        fetchFile("&fmt=json3", function(text2)
-          if text2 then
-            callback(text2, nil)
-            return
-          end
-          transcriptFromPanel(page, function(text3, err3)
-            if text3 then
-              callback(text3, nil)
-            else
-              table.insert(lines, err3 or "لوحة النص فشلت")
-              callback(nil, report(lines))
-            end
-          end)
-        end)
+        return
       end
+      fetchFile("&fmt=json3", function(text2)
+        if text2 then
+          callback(text2, nil)
+          return
+        end
+        tryPanel()
+      end)
     end)
-  end)
-end
-
-function newerThan(a, b)
-  local function parts(v)
-    local t = {}
-    for n in tostring(v):gmatch("%d+") do table.insert(t, tonumber(n)) end
-    return t
-  end
-  local x, y = parts(a), parts(b)
-  for i = 1, math.max(#x, #y) do
-    local xi, yi = x[i] or 0, y[i] or 0
-    if xi > yi then return true end
-    if xi < yi then return false end
-  end
-  return false
-end
-
-function askUpdate(online, newCode)
-  runOnUi(function()
-    local uviews = {}
-    local ulayout = {
-      LinearLayout,
-      orientation = "vertical",
-      padding = "20dp",
-      layout_width = "fill",
-      layout_height = "wrap",
-      {
-        TextView,
-        text = "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟",
-        textSize = 16,
-        textColor = "#333333",
-        paddingBottom = "16dp"
-      },
-      {
-        LinearLayout,
-        orientation = "horizontal",
-        layout_width = "fill",
-        layout_height = "wrap",
-        {
-          Button,
-          id = "yesBtn",
-          text = "تحديث",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginRight = "5dp"
-        },
-        {
-          Button,
-          id = "noBtn",
-          text = "بعدين",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginLeft = "5dp"
-        }
-      }
-    }
-    local udlg = LuaDialog(context)
-    udlg.setTitle("فيه تحديث")
-    udlg.setView(loadlayout(ulayout, uviews))
-    udlg.setCancelable(true)
-    uviews.yesBtn.onClick = function()
-      udlg.dismiss()
-      performUpdate(newCode, online)
-    end
-    uviews.noBtn.onClick = function()
-      udlg.dismiss()
-    end
-    udlg.show()
   end)
 end
 
