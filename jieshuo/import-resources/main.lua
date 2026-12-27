@@ -15,7 +15,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.3"
+local CURRENT_VERSION = "1.5"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -49,6 +49,14 @@ local SORTS = {
   { id = "small", label = "الأصغر حجمًا" }
 }
 
+local TYPES = {
+  { id = "all", label = "الكل" },
+  { id = "ppk", label = "إضافات" },
+  { id = "xpk", label = "أدوات" },
+  { id = "vpk", label = "مؤثرات صوتية" }
+}
+
+local currentType = "all"
 local currentSort = "new"
 
 function trim(s)
@@ -185,6 +193,253 @@ function importFile(path)
     end)
   end
   return ok
+end
+
+function shareFile(item)
+  local uri = nil
+  pcall(function() uri = service.getUriForPath(item.path) end)
+  if not uri then
+    pcall(function() uri = Uri.fromFile(File(item.path)) end)
+  end
+  if not uri then
+    showToast("مش قادر أشارك الملف")
+    return
+  end
+  local ok = pcall(function()
+    local intent = Intent(Intent.ACTION_SEND)
+    intent.setType("*/*")
+    intent.putExtra(Intent.EXTRA_STREAM, uri)
+    intent.addFlags(0x10000000)
+    intent.addFlags(1)
+    service.startActivity(intent)
+  end)
+  if not ok then
+    showToast("المشاركة فشلت")
+  end
+end
+
+function deleteFile(item)
+  local ok = pcall(function()
+    return File(item.path).delete()
+  end)
+  if ok then
+    showToast("اتحذف " .. item.name)
+    speakFeedback("اتحذف")
+  else
+    showToast("مقدرتش أحذف " .. item.name)
+    speakFeedback("الحذف فشل")
+  end
+  return ok
+end
+
+function renameFile(item, newName)
+  local ok = false
+  pcall(function()
+    local oldFile = File(item.path)
+    local parent = oldFile.getParentFile()
+    local target = File(parent, newName)
+    ok = oldFile.renameTo(target)
+  end)
+  if ok then
+    showToast("اتغير الاسم لـ " .. newName)
+    speakFeedback("اتغير الاسم")
+  else
+    showToast("مقدرتش أغيّر الاسم")
+    speakFeedback("تغيير الاسم فشل")
+  end
+  return ok
+end
+
+function confirmDelete(items, title)
+  local views = {}
+  local layout = {
+    LinearLayout,
+    orientation = "vertical",
+    padding = "20dp",
+    layout_width = "fill",
+    layout_height = "wrap",
+    {
+      TextView,
+      text = title,
+      textSize = 16,
+      textColor = "#333333",
+      paddingBottom = "16dp"
+    },
+    {
+      LinearLayout,
+      orientation = "horizontal",
+      layout_width = "fill",
+      layout_height = "wrap",
+      {
+        Button,
+        id = "yesBtn",
+        text = "حذف",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "10dp",
+        layout_marginRight = "5dp"
+      },
+      {
+        Button,
+        id = "noBtn",
+        text = "إلغاء",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "10dp",
+        layout_marginLeft = "5dp"
+      }
+    }
+  }
+  local dlg = LuaDialog(context)
+  dlg.setTitle("تأكيد الحذف")
+  dlg.setView(loadlayout(layout, views))
+  dlg.setCancelable(true)
+  views.yesBtn.onClick = function()
+    dlg.dismiss()
+    for _, item in ipairs(items) do
+      deleteFile(item)
+    end
+    if afterDelete then afterDelete() end
+  end
+  views.noBtn.onClick = function()
+    dlg.dismiss()
+  end
+  dlg.show()
+end
+
+function showRename(item)
+  local views = {}
+  local layout = {
+    LinearLayout,
+    orientation = "vertical",
+    padding = "20dp",
+    layout_width = "fill",
+    layout_height = "wrap",
+    {
+      TextView,
+      text = "الاسم الجديد",
+      textSize = 15,
+      textColor = "#333333",
+      paddingBottom = "8dp"
+    },
+    {
+      EditText,
+      id = "nameInput",
+      text = item.name,
+      layout_width = "fill",
+      layout_height = "wrap",
+      padding = "10dp"
+    },
+    {
+      LinearLayout,
+      orientation = "horizontal",
+      layout_width = "fill",
+      layout_height = "wrap",
+      layout_marginTop = "12dp",
+      {
+        Button,
+        id = "okBtn",
+        text = "تغيير",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "10dp",
+        layout_marginRight = "5dp"
+      },
+      {
+        Button,
+        id = "cancelBtn",
+        text = "إلغاء",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "10dp",
+        layout_marginLeft = "5dp"
+      }
+    }
+  }
+  local dlg = LuaDialog(context)
+  dlg.setTitle("إعادة تسمية")
+  dlg.setView(loadlayout(layout, views))
+  dlg.setCancelable(true)
+  views.okBtn.onClick = function()
+    local newName = trim(views.nameInput.getText().toString())
+    dlg.dismiss()
+    if newName == "" then
+      showToast("اكتب اسم")
+      return
+    end
+    renameFile(item, newName)
+    if afterRename then afterRename() end
+  end
+  views.cancelBtn.onClick = function()
+    dlg.dismiss()
+  end
+  dlg.show()
+end
+
+function showFileMenu(item)
+  local labels = { "تحديد", "حذف", "مشاركة", "إعادة تسمية", "استيراد" }
+  local views = {}
+  local layout = {
+    LinearLayout,
+    orientation = "vertical",
+    padding = "16dp",
+    layout_width = "fill",
+    layout_height = "wrap",
+    {
+      TextView,
+      text = item.name,
+      textSize = 15,
+      textColor = "#333333",
+      paddingBottom = "12dp"
+    }
+  }
+  for i, label in ipairs(labels) do
+    table.insert(layout, {
+      Button,
+      id = "b" .. i,
+      text = label,
+      layout_width = "fill",
+      layout_height = "wrap",
+      padding = "10dp",
+      layout_marginBottom = "6dp"
+    })
+  end
+  table.insert(layout, {
+    Button,
+    id = "bClose",
+    text = "إغلاق",
+    layout_width = "fill",
+    layout_height = "wrap",
+    padding = "10dp"
+  })
+  local dlg = LuaDialog(context)
+  dlg.setTitle("خيارات الملف")
+  dlg.setView(loadlayout(layout, views))
+  dlg.setCancelable(true)
+  views.b1.onClick = function()
+    dlg.dismiss()
+    if onToggleSelect then onToggleSelect(item) end
+  end
+  views.b2.onClick = function()
+    dlg.dismiss()
+    confirmDelete({ item }, "تحذف " .. item.name .. "؟")
+  end
+  views.b3.onClick = function()
+    dlg.dismiss()
+    shareFile(item)
+  end
+  views.b4.onClick = function()
+    dlg.dismiss()
+    showRename(item)
+  end
+  views.b5.onClick = function()
+    dlg.dismiss()
+    confirmImport(item)
+  end
+  views.bClose.onClick = function()
+    dlg.dismiss()
+  end
+  dlg.show()
 end
 
 function confirmImport(item)
@@ -379,34 +634,175 @@ end
 
 function showMain()
   local views = {}
+  local allFiles = {}
+  local listFiles = {}
+  local selected = {}
+
+  local function selectedItems()
+    local out = {}
+    for _, item in ipairs(listFiles) do
+      if selected[item.path] then table.insert(out, item) end
+    end
+    return out
+  end
+
+  local render = nil
+
+  function afterDelete()
+    if render then render() end
+  end
+
+  function afterRename()
+    if render then render() end
+  end
+
+  function onToggleSelect(item)
+    selected[item.path] = not selected[item.path]
+    if selected[item.path] then
+      speakFeedback("اتحدد")
+    else
+      speakFeedback("اتلغى التحديد")
+    end
+    if render then render() end
+  end
+
+  local function applyFilter()
+    listFiles = {}
+    for _, item in ipairs(allFiles) do
+      if currentType == "all" or extensionOf(item.name) == currentType then
+        table.insert(listFiles, item)
+      end
+    end
+    sortList(listFiles, currentSort)
+  end
+
+  render = function()
+    views.listLayout.removeAllViews()
+    if #listFiles == 0 then
+      local empty = TextView(context)
+      empty.setText("مفيش ملفات هنا")
+      empty.setTextSize(15)
+      views.listLayout.addView(empty)
+      return
+    end
+    for _, item in ipairs(listFiles) do
+      local btn = Button(context)
+      local mark = ""
+      if selected[item.path] then mark = "محدد، " end
+      btn.setText(mark .. item.name .. "\n" .. item.folder .. " · " .. sizeText(item.size) .. " · " .. dateText(item.time))
+      btn.setTextSize(14)
+      btn.setAllCaps(false)
+      btn.setOnClickListener({
+        onClick = function()
+          confirmImport(item)
+        end
+      })
+      btn.setOnLongClickListener({
+        onLongClick = function()
+          showFileMenu(item)
+          return true
+        end
+      })
+      views.listLayout.addView(btn)
+    end
+  end
+
   local layout = {
     LinearLayout,
     orientation = "vertical",
-    padding = "16dp",
+    padding = "14dp",
     layout_width = "fill",
     layout_height = "fill",
     {
       TextView,
       text = "استيراد الموارد " .. CURRENT_VERSION,
-      textSize = 17,
+      textSize = 16,
       textColor = "#333333",
-      paddingBottom = "8dp"
+      paddingBottom = "6dp"
+    },
+    {
+      Spinner,
+      id = "typeSpin",
+      layout_width = "fill",
+      layout_height = "wrap",
+      layout_marginBottom = "4dp"
     },
     {
       Spinner,
       id = "sortSpin",
       layout_width = "fill",
       layout_height = "wrap",
-      layout_marginBottom = "8dp"
+      layout_marginBottom = "6dp"
     },
     {
-      Button,
-      id = "scanBtn",
-      text = "فحص المجلدات",
+      LinearLayout,
+      orientation = "horizontal",
       layout_width = "fill",
       layout_height = "wrap",
-      padding = "10dp",
-      layout_marginBottom = "8dp"
+      layout_marginBottom = "4dp",
+      {
+        Button,
+        id = "scanBtn",
+        text = "فحص",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginRight = "4dp"
+      },
+      {
+        Button,
+        id = "selectAllBtn",
+        text = "تحديد الكل",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginLeft = "2dp",
+        layout_marginRight = "2dp"
+      },
+      {
+        Button,
+        id = "clearListBtn",
+        text = "مسح القائمة",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginLeft = "4dp"
+      }
+    },
+    {
+      LinearLayout,
+      orientation = "horizontal",
+      layout_width = "fill",
+      layout_height = "wrap",
+      layout_marginBottom = "6dp",
+      {
+        Button,
+        id = "importSelBtn",
+        text = "استيراد المحدد",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginRight = "4dp"
+      },
+      {
+        Button,
+        id = "deleteSelBtn",
+        text = "حذف المحدد",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginLeft = "2dp",
+        layout_marginRight = "2dp"
+      },
+      {
+        Button,
+        id = "deleteAllBtn",
+        text = "حذف الكل",
+        layout_width = "0dp",
+        layout_weight = "1",
+        padding = "8dp",
+        layout_marginLeft = "4dp"
+      }
     },
     {
       ScrollView,
@@ -427,8 +823,8 @@ function showMain()
       text = "خروج",
       layout_width = "fill",
       layout_height = "wrap",
-      layout_marginTop = "8dp",
-      padding = "10dp"
+      layout_marginTop = "6dp",
+      padding = "8dp"
     }
   }
 
@@ -437,54 +833,168 @@ function showMain()
   mainDialog.setView(loadlayout(layout, views))
   mainDialog.setCancelable(true)
 
-  local labels = {}
-  for _, s in ipairs(SORTS) do table.insert(labels, s.label) end
-  local adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, labels)
-  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-  views.sortSpin.setAdapter(adapter)
-  views.sortSpin.onItemSelectedListener = {
-    onItemSelected = function(p, v, pos)
-      local chosen = SORTS[pos + 1]
-      if chosen then
-        currentSort = chosen.id
-      end
-    end
-  }
+  local typeLabels = {}
+  for _, t in ipairs(TYPES) do table.insert(typeLabels, t.label) end
+  local typeAdapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, typeLabels)
+  typeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+  views.typeSpin.setAdapter(typeAdapter)
+
+  local sortLabels = {}
+  for _, t in ipairs(SORTS) do table.insert(sortLabels, t.label) end
+  local sortAdapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, sortLabels)
+  sortAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+  views.sortSpin.setAdapter(sortAdapter)
 
   local function doScan()
     views.scanBtn.setText("بيفحص…")
     views.scanBtn.setEnabled(false)
     runOnUi(function()
-      local list = scanAll()
-      sortList(list, currentSort)
-      views.listLayout.removeAllViews()
-      if #list == 0 then
-        local empty = TextView(context)
-        empty.setText("مفيش ملفات .ppk أو .xpk أو .vpk في المجلدات دي")
-        empty.setTextSize(15)
-        views.listLayout.addView(empty)
-        speakFeedback("مفيش ملفات")
-      else
-        for _, item in ipairs(list) do
-          local btn = Button(context)
-          btn.setText(item.name .. "\n" .. item.folder .. " · " .. sizeText(item.size) .. " · " .. dateText(item.time))
-          btn.setTextSize(14)
-          btn.setAllCaps(false)
-          btn.setOnClickListener({
-            onClick = function()
-              confirmImport(item)
-            end
-          })
-          views.listLayout.addView(btn)
-        end
-        speakFeedback("لقيت " .. #list .. " ملف")
-      end
-      views.scanBtn.setText("فحص المجلدات")
+      allFiles = scanAll()
+      selected = {}
+      applyFilter()
+      render()
+      speakFeedback("لقيت " .. #listFiles .. " ملف")
+      views.scanBtn.setText("فحص")
       views.scanBtn.setEnabled(true)
     end)
   end
 
+  views.typeSpin.onItemSelectedListener = {
+    onItemSelected = function(p, v, pos)
+      local chosen = TYPES[pos + 1]
+      if chosen then
+        currentType = chosen.id
+        applyFilter()
+        render()
+      end
+    end
+  }
+
+  views.sortSpin.onItemSelectedListener = {
+    onItemSelected = function(p, v, pos)
+      local chosen = SORTS[pos + 1]
+      if chosen then
+        currentSort = chosen.id
+        sortList(listFiles, currentSort)
+        render()
+      end
+    end
+  }
+
   views.scanBtn.onClick = doScan
+
+  views.selectAllBtn.onClick = function()
+    if #listFiles == 0 then
+      showToast("مفيش ملفات")
+      return
+    end
+    local allSelected = true
+    for _, item in ipairs(listFiles) do
+      if not selected[item.path] then allSelected = false end
+    end
+    if allSelected then
+      selected = {}
+      speakFeedback("اتلغى تحديد الكل")
+    else
+      for _, item in ipairs(listFiles) do selected[item.path] = true end
+      speakFeedback("اتحدد الكل")
+    end
+    render()
+  end
+
+  views.clearListBtn.onClick = function()
+    allFiles = {}
+    listFiles = {}
+    selected = {}
+    render()
+    speakFeedback("اتمسحت القائمة")
+  end
+
+  views.importSelBtn.onClick = function()
+    local items = selectedItems()
+    if #items == 0 then
+      showToast("مفيش حاجة محددة")
+      speakFeedback("مفيش حاجة محددة")
+      return
+    end
+    if #items == 1 then
+      confirmImport(items[1])
+      return
+    end
+    local views2 = {}
+    local l2 = {
+      LinearLayout,
+      orientation = "vertical",
+      padding = "20dp",
+      layout_width = "fill",
+      layout_height = "wrap",
+      {
+        TextView,
+        text = "تستورد " .. #items .. " ملف؟",
+        textSize = 16,
+        textColor = "#333333",
+        paddingBottom = "16dp"
+      },
+      {
+        LinearLayout,
+        orientation = "horizontal",
+        layout_width = "fill",
+        layout_height = "wrap",
+        {
+          Button,
+          id = "yesBtn",
+          text = "استيراد",
+          layout_width = "0dp",
+          layout_weight = "1",
+          padding = "10dp",
+          layout_marginRight = "5dp"
+        },
+        {
+          Button,
+          id = "noBtn",
+          text = "إلغاء",
+          layout_width = "0dp",
+          layout_weight = "1",
+          padding = "10dp",
+          layout_marginLeft = "5dp"
+        }
+      }
+    }
+    local dlg = LuaDialog(context)
+    dlg.setTitle("استيراد المحدد")
+    dlg.setView(loadlayout(l2, views2))
+    dlg.setCancelable(true)
+    views2.yesBtn.onClick = function()
+      dlg.dismiss()
+      for _, item in ipairs(items) do
+        importFile(item.path)
+      end
+      showToast("بعتّ " .. #items .. " ملف لجيشو")
+      speakFeedback("بعت الملفات لجيشو")
+    end
+    views2.noBtn.onClick = function()
+      dlg.dismiss()
+    end
+    dlg.show()
+  end
+
+  views.deleteSelBtn.onClick = function()
+    local items = selectedItems()
+    if #items == 0 then
+      showToast("مفيش حاجة محددة")
+      speakFeedback("مفيش حاجة محددة")
+      return
+    end
+    confirmDelete(items, "تحذف " .. #items .. " ملف من الجهاز؟")
+  end
+
+  views.deleteAllBtn.onClick = function()
+    if #listFiles == 0 then
+      showToast("مفيش ملفات")
+      return
+    end
+    confirmDelete(listFiles, "تحذف كل الملفات دي من الجهاز؟ عددها " .. #listFiles)
+  end
 
   views.exitBtn.onClick = function()
     mainDialog.dismiss()
