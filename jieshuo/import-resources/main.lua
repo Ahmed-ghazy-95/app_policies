@@ -15,7 +15,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.2"
+local CURRENT_VERSION = "1.3"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -447,14 +447,11 @@ function showMain()
       local chosen = SORTS[pos + 1]
       if chosen then
         currentSort = chosen.id
-        if views.scanBtn then
-          views.scanBtn.onClick()
-        end
       end
     end
   }
 
-  views.scanBtn.onClick = function()
+  local function doScan()
     views.scanBtn.setText("بيفحص…")
     views.scanBtn.setEnabled(false)
     runOnUi(function()
@@ -487,12 +484,14 @@ function showMain()
     end)
   end
 
+  views.scanBtn.onClick = doScan
+
   views.exitBtn.onClick = function()
     mainDialog.dismiss()
   end
 
   mainDialog.show()
-  views.scanBtn.onClick()
+  doScan()
   checkUpdate()
 end
 
