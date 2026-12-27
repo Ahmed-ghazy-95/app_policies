@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "3.1"
+local CURRENT_VERSION = "3.2"
 local HOSTS = _G.YT_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/youtube-text/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/youtube-text/",
@@ -113,55 +113,70 @@ function collectSegments(node, out, depth)
   end
 end
 
+function jsonEscape(value)
+  local out = tostring(value or "")
+  out = out:gsub("\\", "\\\\")
+  out = out:gsub('"', '\\"')
+  out = out:gsub("\n", "\\n")
+  return out
+end
+
+function parseTranscriptJson(content)
+  local segs = {}
+  for block in content:gmatch('"snippet":%s*{%s*"runs":%s*(%b[])') do
+    for text in block:gmatch('"text":%s*"(.-)"') do
+      local cleaned = trim(unescapeText(text))
+      if #cleaned > 0 then table.insert(segs, cleaned) end
+    end
+  end
+  if #segs == 0 then
+    for text in content:gmatch('"transcriptSegmentRenderer".-"text":"(.-)"') do
+      local cleaned = trim(unescapeText(text))
+      if #cleaned > 0 then table.insert(segs, cleaned) end
+    end
+  end
+  if #segs == 0 then return nil end
+  return table.concat(segs, " ")
+end
+
 function transcriptFromPanel(page, done)
   local params = page:match('"getTranscriptEndpoint":%s*{%s*"params":"(.-)"')
   if not params then
-    done(nil, "مفيش لوحة نص")
+    done(nil, "مفيش لوحة نص في الصفحة")
     return
   end
   params = params:gsub("\\u003d", "="):gsub("\\u0026", "&")
   local vis = jsonExtract(page, "visitorData") or ""
   local ver = jsonExtract(page, "INNERTUBE_CLIENT_VERSION") or "2.20240701.00.00"
   local key = jsonExtract(page, "INNERTUBE_API_KEY") or "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
-  local payloadTable = {
-    context = {
-      client = {
-        clientName = "WEB",
-        clientVersion = ver,
-        hl = "ar",
-        visitorData = vis
-      }
-    },
-    params = params
-  }
-  local ok, body = pcall(function() return cjson.encode(payloadTable) end)
-  if not ok or not body then
-    done(nil, "مقدرتش أبني الطلب")
-    return
+  local body = '{"context":{"client":{"clientName":"WEB","clientVersion":"' .. jsonEscape(ver) ..
+    '","hl":"ar","visitorData":"' .. jsonEscape(vis) .. '"}},"params":"' .. jsonEscape(params) .. '"}'
+  local headers = nil
+  pcall(function()
+    headers = HashMap()
+    headers.put("Content-Type", "application/json")
+    headers.put("X-Goog-Visitor-Id", vis)
+    headers.put("X-Youtube-Client-Name", "1")
+    headers.put("X-Youtube-Client-Version", ver)
+  end)
+  if not headers then
+    headers = {
+      ["Content-Type"] = "application/json",
+      ["X-Goog-Visitor-Id"] = vis,
+      ["X-Youtube-Client-Name"] = "1",
+      ["X-Youtube-Client-Version"] = ver
+    }
   end
-  local headers = HashMap()
-  headers.put("Content-Type", "application/json")
-  headers.put("X-Goog-Visitor-Id", vis)
-  headers.put("X-Youtube-Client-Name", "1")
-  headers.put("X-Youtube-Client-Version", ver)
   Http.post("https://www.youtube.com/youtubei/v1/get_transcript?key=" .. key, body, headers, function(code, content)
     if code ~= 200 or not content then
       done(nil, "لوحة النص: " .. tostring(code))
       return
     end
-    local segs = {}
-    local okj, data = pcall(function() return cjson.decode(content) end)
-    if okj and data then
-      collectSegments(data, segs)
+    local text = parseTranscriptJson(content)
+    if text then
+      done(text, nil)
     else
-      for t in content:gmatch('"snippet":%s*{%s*"runs":%s*%[%s*{%s*"text":"(.-)"') do
-        table.insert(segs, t)
-      end
-    end
-    if #segs == 0 then
       done(nil, "لوحة النص: 200 بس فاضية")
-    else
-      done(table.concat(segs, " "), nil)
     end
   end)
 end
