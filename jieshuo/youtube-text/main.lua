@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.0"
+local CURRENT_VERSION = "2.1"
 local VERSION_URL = _G.YT_VER_URL or ""
 local CODE_URL = _G.YT_CODE_URL or ""
 local PLUGIN_PATH = _G.YT_ADDON_PATH or ""
