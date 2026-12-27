@@ -14,9 +14,12 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.1"
-local VERSION_URL = _G.YT_VER_URL or ""
-local CODE_URL = _G.YT_CODE_URL or ""
+local CURRENT_VERSION = "2.2"
+local HOSTS = _G.YT_HOSTS or {
+  "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/youtube-text/",
+  "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/youtube-text/",
+  "https://cdn.jsdelivr.net/gh/Ahmed-ghazy-95/app_policies@main/jieshuo/youtube-text/"
+}
 local PLUGIN_PATH = _G.YT_ADDON_PATH or ""
 local updateInProgress = false
 local lastReport = ""
@@ -150,74 +153,105 @@ function extractText(link, callback)
   end)
 end
 
-function checkUpdate()
-  if VERSION_URL == "" or CODE_URL == "" or PLUGIN_PATH == "" then return end
-  if updateInProgress then return end
-  local stamp = tostring(os.time())
-  Http.get(VERSION_URL .. "?t=" .. stamp, function(code, response)
-    if code ~= 200 or not response then return end
-    local online = trim(response)
-    if online == "" or online == CURRENT_VERSION then return end
-    Http.get(CODE_URL .. "?t=" .. stamp, function(code2, newCode)
-      if code2 ~= 200 or not newCode or trim(newCode) == "" or #newCode < 500 then return end
-      runOnUi(function()
-        local uviews = {}
-        local ulayout = {
-          LinearLayout,
-          orientation = "vertical",
-          padding = "20dp",
-          layout_width = "fill",
-          layout_height = "wrap",
-          {
-            TextView,
-            text = "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟",
-            textSize = 16,
-            textColor = "#333333",
-            paddingBottom = "16dp"
-          },
-          {
-            LinearLayout,
-            orientation = "horizontal",
-            layout_width = "fill",
-            layout_height = "wrap",
-            {
-              Button,
-              id = "yesBtn",
-              text = "تحديث",
-              layout_width = "0dp",
-              layout_weight = "1",
-              padding = "10dp",
-              layout_marginRight = "5dp"
-            },
-            {
-              Button,
-              id = "noBtn",
-              text = "بعدين",
-              layout_width = "0dp",
-              layout_weight = "1",
-              padding = "10dp",
-              layout_marginLeft = "5dp"
-            }
-          }
+function newerThan(a, b)
+  local function parts(v)
+    local t = {}
+    for n in tostring(v):gmatch("%d+") do table.insert(t, tonumber(n)) end
+    return t
+  end
+  local x, y = parts(a), parts(b)
+  for i = 1, math.max(#x, #y) do
+    local xi, yi = x[i] or 0, y[i] or 0
+    if xi > yi then return true end
+    if xi < yi then return false end
+  end
+  return false
+end
+
+function askUpdate(online, newCode)
+  runOnUi(function()
+    local uviews = {}
+    local ulayout = {
+      LinearLayout,
+      orientation = "vertical",
+      padding = "20dp",
+      layout_width = "fill",
+      layout_height = "wrap",
+      {
+        TextView,
+        text = "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟",
+        textSize = 16,
+        textColor = "#333333",
+        paddingBottom = "16dp"
+      },
+      {
+        LinearLayout,
+        orientation = "horizontal",
+        layout_width = "fill",
+        layout_height = "wrap",
+        {
+          Button,
+          id = "yesBtn",
+          text = "تحديث",
+          layout_width = "0dp",
+          layout_weight = "1",
+          padding = "10dp",
+          layout_marginRight = "5dp"
+        },
+        {
+          Button,
+          id = "noBtn",
+          text = "بعدين",
+          layout_width = "0dp",
+          layout_weight = "1",
+          padding = "10dp",
+          layout_marginLeft = "5dp"
         }
-        local udlg = LuaDialog(context)
-        udlg.setTitle("فيه تحديث")
-        udlg.setView(loadlayout(ulayout, uviews))
-        udlg.setCancelable(true)
-        uviews.yesBtn.onClick = function()
-          udlg.dismiss()
-          performUpdate(newCode)
-        end
-        uviews.noBtn.onClick = function()
-          udlg.dismiss()
-        end
-        udlg.show()
-      end)
-    end)
+      }
+    }
+    local udlg = LuaDialog(context)
+    udlg.setTitle("فيه تحديث")
+    udlg.setView(loadlayout(ulayout, uviews))
+    udlg.setCancelable(true)
+    uviews.yesBtn.onClick = function()
+      udlg.dismiss()
+      performUpdate(newCode, online)
+    end
+    uviews.noBtn.onClick = function()
+      udlg.dismiss()
+    end
+    udlg.show()
   end)
 end
 
-function performUpdate(newCode)
+function checkUpdate()
+  if PLUGIN_PATH == "" then return end
+  if updateInProgress then return end
+  local stamp = tostring(os.time())
+  local index = 0
+  local function nextHost()
+    index = index + 1
+    local host = HOSTS[index]
+    if not host then return end
+    Http.get(host .. "version.txt?t=" .. stamp, function(code, response)
+      local online = trim(response)
+      if code ~= 200 or online == "" or not newerThan(online, CURRENT_VERSION) then
+        nextHost()
+        return
+      end
+      Http.get(host .. "main.lua?t=" .. stamp, function(code2, newCode)
+        if code2 ~= 200 or not newCode or #newCode < 500 then
+          nextHost()
+          return
+        end
+        askUpdate(online, newCode)
+      end)
+    end)
+  end
+  nextHost()
+end
+
+function performUpdate(newCode, online)
   if updateInProgress then return end
   updateInProgress = true
   local ok = pcall(function()
@@ -227,7 +261,7 @@ function performUpdate(newCode)
   end)
   updateInProgress = false
   if ok and File(PLUGIN_PATH).length() > 500 then
-    showToast("اتحدّث للنسخة " .. CURRENT_VERSION .. " الجديدة")
+    showToast("اتحدّث للنسخة " .. tostring(online or "") .. "، هيفتح من جديد")
     speakFeedback("تم التحديث")
     if mainDialog then pcall(function() mainDialog.dismiss() end) end
     mainHandler.postDelayed(Runnable({
