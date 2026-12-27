@@ -8,25 +8,18 @@ import "android.content.Intent"
 import "android.net.Uri"
 import "android.os.*"
 import "android.app.*"
-import "android.graphics.Typeface"
 import "java.io.*"
 
 local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.1"
-local VERSION_URL = "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/youtube-text/version.txt"
-local CODE_URL = "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/youtube-text/main.lua"
-local PLUGIN_PATH = (function()
-  local ok, info = pcall(debug.getinfo, 1, "S")
-  if ok and info and info.source then
-    local path = info.source:match("^@(.*)$")
-    if path then return path end
-  end
-  return ""
-end)()
+local CURRENT_VERSION = "2.0"
+local VERSION_URL = _G.YT_VER_URL or ""
+local CODE_URL = _G.YT_CODE_URL or ""
+local PLUGIN_PATH = _G.YT_ADDON_PATH or ""
 local updateInProgress = false
+local lastReport = ""
 
 pcall(function()
   Http.setConnTimeout(60000)
@@ -93,48 +86,72 @@ function parseCaptions(body)
   return table.concat(pieces, " ")
 end
 
+function report(lines)
+  lastReport = table.concat(lines, "\n")
+  return lastReport
+end
+
 function extractText(link, callback)
   local id = videoId(link)
   if not id then
-    callback(nil, "الرابط مش مفهوم")
+    callback(nil, report({ "الرابط مش مفهوم" }))
     return
   end
   local pageUrl = "https://www.youtube.com/watch?v=" .. id .. "&hl=ar"
   Http.get(pageUrl, function(code, page)
+    local lines = { "الرابط: " .. id }
     if code ~= 200 or not page or #page < 200 then
-      callback(nil, "مقدرتش أوصل ليوتيوب")
+      table.insert(lines, "الصفحة: " .. tostring(code) .. " / " .. tostring(page and #page or 0))
+      callback(nil, report(lines))
       return
     end
+    table.insert(lines, "الصفحة: " .. tostring(code) .. " / " .. #page)
     local base = page:match('"captionTracks":%s*%[.-"baseUrl":"(.-)"')
     if not base then
-      base = page:match('"baseUrl":"(https://www%.youtube%.com/api/timedtext[^"]-)"')
-    end
-    if not base then
-      if page:find('"playabilityStatus":%s*{%s*"status":"ERROR"') then
-        callback(nil, "الفيديو مش متاح")
-      else
-        callback(nil, "الفيديو ده مفيهوش نص")
+      table.insert(lines, "فيه ترجمات: لأ")
+      if page:find('"playabilityStatus":%s*{%s*"status":"ERROR"') or page:find('"status":"UNPLAYABLE"') then
+        table.insert(lines, "الفيديو مش متاح للتحميل من هنا")
       end
+      callback(nil, report(lines))
       return
     end
+    table.insert(lines, "فيه ترجمات: أيوه")
     base = unescapeText(base)
-    Http.get(base, function(code2, body)
-      if code2 ~= 200 or not body or #body < 10 then
-        callback(nil, "مقدرتش أجيب ملف النص")
-        return
-      end
-      local text = parseCaptions(body)
-      if not text then
-        callback(nil, "الفيديو ده مفيهوش نص")
-      else
+    if base:sub(1, 1) == "/" then base = "https://www.youtube.com" .. base end
+    local function fetchFile(suffix, done)
+      Http.get(base .. suffix, function(code2, body)
+        local size = body and #body or 0
+        table.insert(lines, "ملف النص" .. suffix .. ": " .. tostring(code2) .. " / " .. size)
+        if code2 == 200 and body and size > 10 then
+          local text = parseCaptions(body)
+          if text then
+            done(text)
+          else
+            done(nil)
+          end
+        else
+          done(nil)
+        end
+      end)
+    end
+    fetchFile("", function(text)
+      if text then
         callback(text, nil)
+      else
+        fetchFile("&fmt=json3", function(text2)
+          if text2 then
+            callback(text2, nil)
+          else
+            callback(nil, report(lines))
+          end
+        end)
       end
     end)
   end)
 end
 
 function checkUpdate()
-  if VERSION_URL == "" or CODE_URL == "" then return end
+  if VERSION_URL == "" or CODE_URL == "" or PLUGIN_PATH == "" then return end
   if updateInProgress then return end
   local stamp = tostring(os.time())
   Http.get(VERSION_URL .. "?t=" .. stamp, function(code, response)
@@ -142,7 +159,7 @@ function checkUpdate()
     local online = trim(response)
     if online == "" or online == CURRENT_VERSION then return end
     Http.get(CODE_URL .. "?t=" .. stamp, function(code2, newCode)
-      if code2 ~= 200 or not newCode or trim(newCode) == "" then return end
+      if code2 ~= 200 or not newCode or trim(newCode) == "" or #newCode < 500 then return end
       runOnUi(function()
         local uviews = {}
         local ulayout = {
@@ -201,34 +218,16 @@ function checkUpdate()
 end
 
 function performUpdate(newCode)
-  if PLUGIN_PATH == "" then
-    showToast("مش عارف مكان الإضافة")
-    return
-  end
   if updateInProgress then return end
   updateInProgress = true
-  local tempPath = PLUGIN_PATH .. ".new"
-  local ok = false
-  local f = io.open(tempPath, "w")
-  if f then
-    f:write(newCode)
-    f:close()
-    pcall(function() os.remove(PLUGIN_PATH) end)
-    ok = pcall(function() os.rename(tempPath, PLUGIN_PATH) end)
-    if not ok then
-      local src = io.open(tempPath, "r")
-      local dst = io.open(PLUGIN_PATH, "w")
-      if src and dst then
-        dst:write(src:read("*a"))
-        dst:close()
-        src:close()
-        ok = true
-      end
-    end
-  end
+  local ok = pcall(function()
+    local out = io.open(PLUGIN_PATH, "w")
+    out:write(newCode)
+    out:close()
+  end)
   updateInProgress = false
-  if ok then
-    showToast("اتحدّث، هيفتح من جديد")
+  if ok and File(PLUGIN_PATH).length() > 500 then
+    showToast("اتحدّث للنسخة " .. CURRENT_VERSION .. " الجديدة")
     speakFeedback("تم التحديث")
     if mainDialog then pcall(function() mainDialog.dismiss() end) end
     mainHandler.postDelayed(Runnable({
@@ -236,7 +235,7 @@ function performUpdate(newCode)
         local func = loadfile(PLUGIN_PATH)
         if func then pcall(func) end
       end
-    }), 1500)
+    }), 1200)
   else
     showToast("التحديث فشل")
     speakFeedback("التحديث فشل")
@@ -248,7 +247,7 @@ function showMain()
   local layout = {
     LinearLayout,
     orientation = "vertical",
-    padding = "20dp",
+    padding = "18dp",
     layout_width = "fill",
     layout_height = "fill",
     {
@@ -303,7 +302,7 @@ function showMain()
   }
 
   mainDialog = LuaDialog(context)
-  mainDialog.setTitle("استخراج نص فيديو")
+  mainDialog.setTitle("استخراج نص فيديو " .. CURRENT_VERSION)
   mainDialog.setView(loadlayout(layout, views))
   mainDialog.setCancelable(true)
 
@@ -327,7 +326,7 @@ function showMain()
           speakFeedback("وصل النص")
         else
           views.resultText.setText(err or "حصل خطأ")
-          speakFeedback(err or "حصل خطأ")
+          speakFeedback("مقدرتش أجيب النص")
         end
       end)
     end)
