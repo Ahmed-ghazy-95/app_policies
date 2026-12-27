@@ -15,7 +15,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.0"
+local CURRENT_VERSION = "1.1"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -34,6 +34,7 @@ local FOLDERS = {
   { path = ROOT .. "/Android/media/com.whatsapp/WhatsApp/Documents", deep = true, label = "WhatsApp Documents" },
   { path = ROOT .. "/Android/media/com.whatsapp.w4b/WhatsApp Business/Documents", deep = true, label = "WhatsApp Business Documents" },
   { path = ROOT .. "/Android/media/com.whatsapp/WhatsApp", deep = false, label = "WhatsApp في ميديا" },
+  { path = ROOT .. "/解说", deep = true, label = "مجلد جيشو" },
   { path = ROOT, deep = false, label = "وحدة التخزين الداخلية" }
 }
 
