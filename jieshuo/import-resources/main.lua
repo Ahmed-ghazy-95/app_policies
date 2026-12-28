@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.4"
+local CURRENT_VERSION = "2.5"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -24,6 +24,7 @@ local PLUGIN_PATH = _G.IR_ADDON_PATH or ""
 
 local TELEGRAM_CHANNEL_URL = "https://t.me/JieshuoCommunity"
 local TELEGRAM_GROUP_URL = "https://t.me/JieshuoCommunityDiscussion"
+local POINTER_URL = "https://raw.githubusercontent.com/Ahmed-ghazy-95/radio_update1995/main/ImportResources/ImportResources_version_url.txt"
 local ADS_URL = "https://raw.githubusercontent.com/Ahmed-ghazy-95/radio_update1995/main/ads.txt"
 local updateInProgress = false
 
@@ -551,6 +552,16 @@ function checkAds(silent)
   end)
 end
 
+function baseFromPointer(text)
+  local url = trim(text)
+  if url == "" or not url:match("^https?://") then return nil end
+  if url:match("version%.txt$") then
+    return (url:gsub("version%.txt$", ""))
+  end
+  if not url:match("/$") then url = url .. "/" end
+  return url
+end
+
 function newerThan(a, b)
   local function parts(v)
     local t = {}
@@ -602,27 +613,44 @@ end
 function checkUpdate()
   if PLUGIN_PATH == "" or updateInProgress then return end
   local stamp = tostring(os.time())
+  local queue = {}
+  for _, host in ipairs(HOSTS) do table.insert(queue, host) end
   local index = 0
-  local function nextHost()
+  local pointerTried = false
+
+  local function tryNext()
     index = index + 1
-    local host = HOSTS[index]
-    if not host then return end
+    local host = queue[index]
+    if not host then
+      if not pointerTried then
+        pointerTried = true
+        Http.get(POINTER_URL .. "?t=" .. stamp, function(code, body)
+          local base = nil
+          if code == 200 and body then base = baseFromPointer(body) end
+          if base then
+            table.insert(queue, base)
+            tryNext()
+          end
+        end)
+      end
+      return
+    end
     Http.get(host .. "version.txt?t=" .. stamp, function(code, response)
       local online = trim(response)
       if code ~= 200 or online == "" or not newerThan(online, CURRENT_VERSION) then
-        nextHost()
+        tryNext()
         return
       end
       Http.get(host .. "main.lua?t=" .. stamp, function(code2, newCode)
         if code2 ~= 200 or not newCode or #newCode < 500 then
-          nextHost()
+          tryNext()
           return
         end
         askUpdate(online, newCode)
       end)
     end)
   end
-  nextHost()
+  tryNext()
 end
 
 function showMain()
