@@ -14,13 +14,17 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.1"
+local CURRENT_VERSION = "2.2"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
   "https://cdn.jsdelivr.net/gh/Ahmed-ghazy-95/app_policies@main/jieshuo/import-resources/"
 }
 local PLUGIN_PATH = _G.IR_ADDON_PATH or ""
+
+local TELEGRAM_CHANNEL_URL = "https://t.me/JieshuoCommunity"
+local TELEGRAM_GROUP_URL = "https://t.me/JieshuoCommunityDiscussion"
+local ADS_URL = ""
 local updateInProgress = false
 
 local ROOT = "/storage/emulated/0"
@@ -456,6 +460,97 @@ function showFileMenu(item)
   dlg.show()
 end
 
+function statePath()
+  if PLUGIN_PATH == "" then return "" end
+  local dir = PLUGIN_PATH:match("^(.*)/[^/]+$")
+  if not dir then return "" end
+  return dir .. "/state.txt"
+end
+
+function readState()
+  local st = { first = false, campaign = 0 }
+  local p = statePath()
+  if p == "" then return st end
+  local f = io.open(p, "r")
+  if f then
+    local text = f:read("*a") or ""
+    f:close()
+    if text:match("first=1") then st.first = true end
+    local c = text:match("campaign=(%d+)")
+    if c then st.campaign = tonumber(c) end
+  end
+  return st
+end
+
+function writeState(st)
+  local p = statePath()
+  if p == "" then return end
+  local f = io.open(p, "w")
+  if f then
+    f:write("first=" .. (st.first and "1" or "0") .. "\n")
+    f:write("campaign=" .. tostring(st.campaign or 0) .. "\n")
+    f:close()
+  end
+end
+
+function openUrl(url)
+  if not url or url == "" then return false end
+  return pcall(function()
+    local intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    intent.addFlags(0x10000000)
+    service.startActivity(intent)
+  end)
+end
+
+function openJoinLinks()
+  openUrl(TELEGRAM_CHANNEL_URL)
+  mainHandler.postDelayed(Runnable({ run = function()
+    openUrl(TELEGRAM_GROUP_URL)
+    if mainDialog then pcall(function() mainDialog.dismiss() end) end
+  end }), 1000)
+end
+
+function parseAds(text)
+  local campaign = 0
+  local ad = 0
+  local links = {}
+  for line in tostring(text):gmatch("[^\r\n]+") do
+    local key, value = line:match("^%s*([%w]+)%s*=%s*(.-)%s*$")
+    if key == "campaign" then
+      campaign = tonumber(value) or 0
+    elseif key == "ad" then
+      ad = tonumber(value) or 0
+    elseif key and key:match("^%d+$") then
+      local url = value:match('^"(.*)"$') or value
+      links[tonumber(key)] = url
+    end
+  end
+  return campaign, ad, links
+end
+
+function checkAds(silent)
+  if ADS_URL == "" then return end
+  Http.get(ADS_URL .. "?t=" .. os.time(), function(code, body)
+    if code ~= 200 or not body then return end
+    local campaign, ad, links = parseAds(body)
+    if campaign <= 0 then return end
+    local st = readState()
+    if silent then
+      st.campaign = campaign
+      writeState(st)
+      return
+    end
+    if campaign > (st.campaign or 0) then
+      local url = links[ad]
+      if url and url ~= "" then
+        openUrl(url)
+      end
+      st.campaign = campaign
+      writeState(st)
+    end
+  end)
+end
+
 function newerThan(a, b)
   local function parts(v)
     local t = {}
@@ -717,14 +812,30 @@ function showMain()
       }
     },
     {
-      Button,
-      id = "exitBtn",
-      text = "خروج",
-      layout_width = "wrap",
+      LinearLayout,
+      orientation = "horizontal",
+      layout_width = "fill",
       layout_height = "wrap",
       layout_gravity = "center",
+      gravity = "center",
       layout_marginTop = "6dp",
-      padding = "10dp"
+      {
+        Button,
+        id = "joinBtn",
+        text = "الانضمام إلى المجموعات",
+        layout_width = "wrap",
+        layout_height = "wrap",
+        padding = "10dp",
+        layout_marginRight = "6dp"
+      },
+      {
+        Button,
+        id = "exitBtn",
+        text = "خروج",
+        layout_width = "wrap",
+        layout_height = "wrap",
+        padding = "10dp"
+      }
     }
   }
 
@@ -853,6 +964,10 @@ function showMain()
     end)
   end
 
+  views.joinBtn.onClick = function()
+    openJoinLinks()
+  end
+
   views.exitBtn.onClick = function()
     mainDialog.dismiss()
   end
@@ -864,5 +979,14 @@ function showMain()
   end }), 300)
 end
 
-runOnUi(showMain)
+local state = readState()
+if not state.first then
+  state.first = true
+  writeState(state)
+  openJoinLinks()
+  checkAds(true)
+else
+  runOnUi(showMain)
+  checkAds(false)
+end
 return true
