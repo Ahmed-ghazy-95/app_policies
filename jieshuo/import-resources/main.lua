@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.3"
+local CURRENT_VERSION = "2.4"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -503,11 +503,11 @@ function openUrl(url)
 end
 
 function openJoinLinks()
-  openUrl(TELEGRAM_CHANNEL_URL)
+  openUrl(TELEGRAM_GROUP_URL)
   mainHandler.postDelayed(Runnable({ run = function()
-    openUrl(TELEGRAM_GROUP_URL)
+    openUrl(TELEGRAM_CHANNEL_URL)
     if mainDialog then pcall(function() mainDialog.dismiss() end) end
-  end }), 1000)
+  end }), 1500)
 end
 
 function parseAds(text)
@@ -568,7 +568,7 @@ end
 
 function askUpdate(online, newCode)
   runOnUi(function()
-    twoButtonDialog("فيه تحديث", "صدرت النسخة " .. online .. ". هل تريد التحديث الآن؟", "تحديث", function()
+    twoButtonDialog("تحديث متاح", "صدرت النسخة " .. online .. ". هل تريد التحديث الآن؟", "تحديث", function()
       performUpdate(newCode, online)
     end)
   end)
