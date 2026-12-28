@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.0"
+local CURRENT_VERSION = "2.1"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -75,6 +75,13 @@ end
 
 function speakFeedback(message)
   pcall(function() service.postSpeak(0, tostring(message or "")) end)
+end
+
+function inBackground(fn)
+  local ok = pcall(function()
+    Thread(function() fn() end).start()
+  end)
+  if not ok then fn() end
 end
 
 function extensionOf(name)
@@ -204,7 +211,13 @@ function shareFile(item)
     intent.addFlags(1)
     service.startActivity(intent)
   end)
-  if not ok then showToast("تعذرت المشاركة") end
+  if not ok then
+    showToast("تعذرت المشاركة")
+    return
+  end
+  mainHandler.postDelayed(Runnable({ run = function()
+    if mainDialog then pcall(function() mainDialog.dismiss() end) end
+  end }), 400)
 end
 
 function deleteFile(item)
@@ -294,16 +307,14 @@ function twoButtonDialog(title, text, okLabel, onOk)
 end
 
 function confirmImport(item)
-  twoButtonDialog("استيراد", "هل تريد استيراد " .. item.name .. "؟", "استيراد", function()
-    local ok = importFile(item.path)
-    if ok then
-      showToast("تم إرسال الملف إلى جيشو للاستيراد")
-      speakFeedback("تم إرسال الملف إلى جيشو")
-    else
-      showToast("تعذر الاستيراد")
-      speakFeedback("تعذر الاستيراد")
-    end
-  end)
+  local ok = importFile(item.path)
+  if ok then
+    showToast("تم إرسال الملف إلى جيشو للاستيراد")
+    speakFeedback("تم إرسال الملف إلى جيشو")
+  else
+    showToast("تعذر الاستيراد")
+    speakFeedback("تعذر الاستيراد")
+  end
 end
 
 function showRename(item)
@@ -638,19 +649,9 @@ function showMain()
         Button,
         id = "scanBtn",
         text = "فحص",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginRight = "4dp"
-      },
-      {
-        Button,
-        id = "deleteAllBtn",
-        text = "حذف الكل",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginLeft = "4dp"
+        layout_width = "fill",
+        layout_height = "wrap",
+        padding = "8dp"
       }
     },
     {
@@ -744,17 +745,22 @@ function showMain()
   sortAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
   views.sortSpin.setAdapter(sortAdapter)
 
-  local function doScan()
+  local doScan
+
+  doScan = function()
     views.scanBtn.setText("جارٍ الفحص…")
     views.scanBtn.setEnabled(false)
-    runOnUi(function()
-      allFiles = scanAll()
-      selected = {}
-      applyFilter()
-      render()
-      speakFeedback("تم العثور على " .. #listFiles .. " ملف")
-      views.scanBtn.setText("فحص")
-      views.scanBtn.setEnabled(true)
+    inBackground(function()
+      local found = scanAll()
+      runOnUi(function()
+        allFiles = found
+        selected = {}
+        applyFilter()
+        render()
+        speakFeedback("تم العثور على " .. #listFiles .. " ملف")
+        views.scanBtn.setText("فحص")
+        views.scanBtn.setEnabled(true)
+      end)
     end)
   end
 
@@ -798,11 +804,18 @@ function showMain()
   end
 
   views.clearListBtn.onClick = function()
-    allFiles = {}
-    listFiles = {}
-    selected = {}
-    render()
-    speakFeedback("تم مسح القائمة")
+    if #listFiles == 0 then
+      showToast("لا توجد ملفات")
+      return
+    end
+    local targets = {}
+    for _, item in ipairs(listFiles) do table.insert(targets, item) end
+    twoButtonDialog("مسح الكل", "هل تريد حذف جميع الملفات من الجهاز؟ عددها " .. #targets, "نعم", function()
+      for _, item in ipairs(targets) do
+        deleteFile(item)
+      end
+      doScan()
+    end)
   end
 
   views.importSelBtn.onClick = function()
@@ -836,26 +849,7 @@ function showMain()
       for _, item in ipairs(items) do
         deleteFile(item)
       end
-      allFiles = scanAll()
-      selected = {}
-      applyFilter()
-      render()
-    end)
-  end
-
-  views.deleteAllBtn.onClick = function()
-    if #listFiles == 0 then
-      showToast("لا توجد ملفات")
-      return
-    end
-    twoButtonDialog("حذف", "هل تريد حذف جميع الملفات من الجهاز؟ عددها " .. #listFiles, "حذف", function()
-      for _, item in ipairs(listFiles) do
-        deleteFile(item)
-      end
-      allFiles = scanAll()
-      selected = {}
-      applyFilter()
-      render()
+      doScan()
     end)
   end
 
@@ -864,8 +858,10 @@ function showMain()
   end
 
   mainDialog.show()
-  doScan()
-  checkUpdate()
+  mainHandler.postDelayed(Runnable({ run = function()
+    doScan()
+    checkUpdate()
+  end }), 300)
 end
 
 runOnUi(showMain)
