@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.9"
+local CURRENT_VERSION = "2.0"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -256,12 +256,13 @@ function twoButtonDialog(title, text, okLabel, onOk)
     {
       LinearLayout,
       orientation = "horizontal",
+      layoutDirection = 0,
       layout_width = "fill",
       layout_height = "wrap",
       {
         Button,
-        id = "yesBtn",
-        text = okLabel,
+        id = "noBtn",
+        text = "إلغاء",
         layout_width = "0dp",
         layout_weight = "1",
         padding = "10dp",
@@ -269,8 +270,8 @@ function twoButtonDialog(title, text, okLabel, onOk)
       },
       {
         Button,
-        id = "noBtn",
-        text = "إلغاء",
+        id = "yesBtn",
+        text = okLabel,
         layout_width = "0dp",
         layout_weight = "1",
         padding = "10dp",
@@ -331,13 +332,14 @@ function showRename(item)
     {
       LinearLayout,
       orientation = "horizontal",
+      layoutDirection = 0,
       layout_width = "fill",
       layout_height = "wrap",
       layout_marginTop = "12dp",
       {
         Button,
-        id = "okBtn",
-        text = "تغيير",
+        id = "cancelBtn",
+        text = "إلغاء",
         layout_width = "0dp",
         layout_weight = "1",
         padding = "10dp",
@@ -345,8 +347,8 @@ function showRename(item)
       },
       {
         Button,
-        id = "cancelBtn",
-        text = "إلغاء",
+        id = "okBtn",
+        text = "تغيير",
         layout_width = "0dp",
         layout_weight = "1",
         padding = "10dp",
