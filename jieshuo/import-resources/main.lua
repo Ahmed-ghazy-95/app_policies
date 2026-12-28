@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "2.5"
+local CURRENT_VERSION = "2.6"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -579,9 +579,46 @@ end
 
 function askUpdate(online, newCode)
   runOnUi(function()
-    twoButtonDialog("تحديث متاح", "صدرت النسخة " .. online .. ". هل تريد التحديث الآن؟", "تحديث", function()
+    local views = {}
+    local layout = {
+      LinearLayout,
+      orientation = "vertical",
+      padding = "20dp",
+      layout_width = "fill",
+      layout_height = "wrap",
+      {
+        TextView,
+        text = "صدرت النسخة " .. online .. ". يجب التحديث للمتابعة.",
+        textSize = 16,
+        textColor = "#333333",
+        paddingBottom = "16dp"
+      },
+      {
+        Button,
+        id = "okBtn",
+        text = "تحديث",
+        layout_width = "fill",
+        layout_height = "wrap",
+        padding = "10dp"
+      }
+    }
+    local dlg = LuaDialog(context)
+    dlg.setTitle("تحديث متاح")
+    dlg.setView(loadlayout(layout, views))
+    dlg.setCancelable(true)
+    views.okBtn.onClick = function()
+      dlg.dismiss()
       performUpdate(newCode, online)
+    end
+    pcall(function()
+      dlg.setOnCancelListener({
+        onCancel = function()
+          pcall(function() dlg.dismiss() end)
+          if mainDialog then pcall(function() mainDialog.dismiss() end) end
+        end
+      })
     end)
+    dlg.show()
   end)
 end
 
