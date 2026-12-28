@@ -14,7 +14,7 @@ local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.8"
+local CURRENT_VERSION = "1.9"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -41,9 +41,9 @@ local EXTENSIONS = { ppk = true, xpk = true, sbk = true }
 
 local TYPES = {
   { id = "all", label = "الكل" },
-  { id = "ppk", label = "إضافات" },
-  { id = "xpk", label = "أدوات" },
-  { id = "sbk", label = "مؤثرات صوتية" }
+  { id = "ppk", label = "الإضافات" },
+  { id = "xpk", label = "الأدوات" },
+  { id = "sbk", label = "المؤثرات الصوتية" }
 }
 
 local SORTS = {
@@ -176,7 +176,7 @@ end
 function importFile(path)
   local uri = fileUri(path)
   if not uri then
-    showToast("مش قادر أفتح الملف")
+    showToast("تعذر فتح الملف")
     return false
   end
   local ok = pcall(function()
@@ -193,7 +193,7 @@ end
 function shareFile(item)
   local uri = fileUri(item.path)
   if not uri then
-    showToast("مش قادر أشارك الملف")
+    showToast("تعذر مشاركة الملف")
     return
   end
   local ok = pcall(function()
@@ -204,18 +204,18 @@ function shareFile(item)
     intent.addFlags(1)
     service.startActivity(intent)
   end)
-  if not ok then showToast("المشاركة فشلت") end
+  if not ok then showToast("تعذرت المشاركة") end
 end
 
 function deleteFile(item)
   local ok = false
   pcall(function() ok = File(item.path).delete() end)
   if ok then
-    showToast("اتحذف " .. item.name)
+    showToast("تم حذف " .. item.name)
     speakFeedback("اتحذف")
   else
-    showToast("مقدرتش أحذف " .. item.name)
-    speakFeedback("الحذف فشل")
+    showToast("تعذر حذف " .. item.name)
+    speakFeedback("تعذر الحذف")
   end
   return ok
 end
@@ -229,11 +229,11 @@ function renameFile(item, newName)
     ok = oldFile.renameTo(target)
   end)
   if ok then
-    showToast("اتغير الاسم لـ " .. newName)
-    speakFeedback("اتغير الاسم")
+    showToast("تم تغيير الاسم إلى " .. newName)
+    speakFeedback("تم تغيير الاسم")
   else
-    showToast("مقدرتش أغيّر الاسم")
-    speakFeedback("تغيير الاسم فشل")
+    showToast("تعذر تغيير الاسم")
+    speakFeedback("تعذر تغيير الاسم")
   end
   return ok
 end
@@ -293,14 +293,14 @@ function twoButtonDialog(title, text, okLabel, onOk)
 end
 
 function confirmImport(item)
-  twoButtonDialog("استيراد", "تستورد " .. item.name .. "؟", "استيراد", function()
+  twoButtonDialog("استيراد", "هل تريد استيراد " .. item.name .. "؟", "استيراد", function()
     local ok = importFile(item.path)
     if ok then
-      showToast("بعتّه لجيشو يستورده")
-      speakFeedback("بعت الملف لجيشو")
+      showToast("تم إرسال الملف إلى جيشو للاستيراد")
+      speakFeedback("تم إرسال الملف إلى جيشو")
     else
-      showToast("الاستيراد فشل")
-      speakFeedback("الاستيراد فشل")
+      showToast("تعذر الاستيراد")
+      speakFeedback("تعذر الاستيراد")
     end
   end)
 end
@@ -362,7 +362,7 @@ function showRename(item)
     local newName = trim(views.nameInput.getText().toString())
     dlg.dismiss()
     if newName == "" then
-      showToast("اكتب اسم")
+      showToast("يرجى كتابة الاسم")
       return
     end
     renameFile(item, newName)
@@ -424,7 +424,7 @@ function showFileMenu(item)
   end
   views.m3.onClick = function()
     dlg.dismiss()
-    twoButtonDialog("حذف", "تحذف " .. item.name .. "؟", "حذف", function()
+    twoButtonDialog("حذف", "هل تريد حذف " .. item.name .. "؟", "حذف", function()
       deleteFile(item)
       if afterChange then afterChange() end
     end)
@@ -460,7 +460,7 @@ end
 
 function askUpdate(online, newCode)
   runOnUi(function()
-    twoButtonDialog("فيه تحديث", "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟", "تحديث", function()
+    twoButtonDialog("فيه تحديث", "صدرت النسخة " .. online .. ". هل تريد التحديث الآن؟", "تحديث", function()
       performUpdate(newCode, online)
     end)
   end)
@@ -476,7 +476,7 @@ function performUpdate(newCode, online)
   end)
   updateInProgress = false
   if ok and File(PLUGIN_PATH).length() > 500 then
-    showToast("اتحدّث للنسخة " .. tostring(online or ""))
+    showToast("تم التحديث إلى النسخة " .. tostring(online or ""))
     speakFeedback("تم التحديث")
     if mainDialog then pcall(function() mainDialog.dismiss() end) end
     mainHandler.postDelayed(Runnable({
@@ -486,8 +486,8 @@ function performUpdate(newCode, online)
       end
     }), 1200)
   else
-    showToast("التحديث فشل")
-    speakFeedback("التحديث فشل")
+    showToast("تعذر التحديث")
+    speakFeedback("تعذر التحديث")
   end
 end
 
@@ -548,7 +548,7 @@ function showMain()
     end
     if #listFiles == 0 then
       local empty = TextView(context)
-      empty.setText("مفيش ملفات هنا")
+      empty.setText("لا توجد ملفات")
       empty.setTextSize(15)
       views.listLayout.addView(empty)
       return
@@ -556,7 +556,7 @@ function showMain()
     for _, item in ipairs(listFiles) do
       local btn = Button(context)
       local mark = ""
-      if selected[item.path] then mark = "محدد، " end
+      if selected[item.path] then mark = "محدد: " end
       btn.setText(mark .. item.name .. "\n" .. item.folder .. " · " .. sizeText(item.size) .. " · " .. dateText(item.time))
       btn.setTextSize(14)
       btn.setAllCaps(false)
@@ -582,9 +582,9 @@ function showMain()
   function onSelectToggle(item)
     selected[item.path] = not selected[item.path]
     if selected[item.path] then
-      speakFeedback("اتحدد")
+      speakFeedback("تم التحديد")
     else
-      speakFeedback("اتلغى التحديد")
+      speakFeedback("تم إلغاء التحديد")
     end
     render()
   end
@@ -743,14 +743,14 @@ function showMain()
   views.sortSpin.setAdapter(sortAdapter)
 
   local function doScan()
-    views.scanBtn.setText("بيفحص…")
+    views.scanBtn.setText("جارٍ الفحص…")
     views.scanBtn.setEnabled(false)
     runOnUi(function()
       allFiles = scanAll()
       selected = {}
       applyFilter()
       render()
-      speakFeedback("لقيت " .. #listFiles .. " ملف")
+      speakFeedback("تم العثور على " .. #listFiles .. " ملف")
       views.scanBtn.setText("فحص")
       views.scanBtn.setEnabled(true)
     end)
@@ -782,15 +782,15 @@ function showMain()
 
   views.selectAllBtn.onClick = function()
     if #listFiles == 0 then
-      showToast("مفيش ملفات")
+      showToast("لا توجد ملفات")
       return
     end
     if allSelectedNow() then
       selected = {}
-      speakFeedback("اتلغى تحديد الكل")
+      speakFeedback("تم إلغاء تحديد الكل")
     else
       for _, item in ipairs(listFiles) do selected[item.path] = true end
-      speakFeedback("اتحدد الكل")
+      speakFeedback("تم تحديد الكل")
     end
     render()
   end
@@ -800,37 +800,37 @@ function showMain()
     listFiles = {}
     selected = {}
     render()
-    speakFeedback("اتمسحت القائمة")
+    speakFeedback("تم مسح القائمة")
   end
 
   views.importSelBtn.onClick = function()
     local items = selectedItems()
     if #items == 0 then
-      showToast("مفيش حاجة محددة")
-      speakFeedback("مفيش حاجة محددة")
+      showToast("لم يتم تحديد أي ملف")
+      speakFeedback("لم يتم تحديد أي ملف")
       return
     end
     if #items == 1 then
       confirmImport(items[1])
       return
     end
-    twoButtonDialog("استيراد المحدد", "تستورد " .. #items .. " ملف؟", "استيراد", function()
+    twoButtonDialog("استيراد المحدد", "هل تريد استيراد " .. #items .. " ملف؟", "استيراد", function()
       for _, item in ipairs(items) do
         importFile(item.path)
       end
-      showToast("بعتّ " .. #items .. " ملف لجيشو")
-      speakFeedback("بعت الملفات لجيشو")
+      showToast("تم إرسال " .. #items .. " ملف إلى جيشو")
+      speakFeedback("تم إرسال الملفات إلى جيشو")
     end)
   end
 
   views.deleteSelBtn.onClick = function()
     local items = selectedItems()
     if #items == 0 then
-      showToast("مفيش حاجة محددة")
-      speakFeedback("مفيش حاجة محددة")
+      showToast("لم يتم تحديد أي ملف")
+      speakFeedback("لم يتم تحديد أي ملف")
       return
     end
-    twoButtonDialog("حذف", "تحذف " .. #items .. " ملف من الجهاز؟", "حذف", function()
+    twoButtonDialog("حذف", "هل تريد حذف " .. #items .. " ملف من الجهاز؟", "حذف", function()
       for _, item in ipairs(items) do
         deleteFile(item)
       end
@@ -843,10 +843,10 @@ function showMain()
 
   views.deleteAllBtn.onClick = function()
     if #listFiles == 0 then
-      showToast("مفيش ملفات")
+      showToast("لا توجد ملفات")
       return
     end
-    twoButtonDialog("حذف", "تحذف كل الملفات دي من الجهاز؟ عددها " .. #listFiles, "حذف", function()
+    twoButtonDialog("حذف", "هل تريد حذف جميع الملفات من الجهاز؟ عددها " .. #listFiles, "حذف", function()
       for _, item in ipairs(listFiles) do
         deleteFile(item)
       end
