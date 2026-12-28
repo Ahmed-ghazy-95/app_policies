@@ -9,13 +9,12 @@ import "android.net.Uri"
 import "android.os.*"
 import "android.app.*"
 import "java.io.*"
-import "java.util.ArrayList"
 
 local context = activity or service
 local mainHandler = Handler(Looper.getMainLooper())
 local mainDialog = nil
 
-local CURRENT_VERSION = "1.6"
+local CURRENT_VERSION = "1.8"
 local HOSTS = _G.IR_HOSTS or {
   "https://ahmed-ghazy-95.github.io/app_policies/jieshuo/import-resources/",
   "https://raw.githubusercontent.com/Ahmed-ghazy-95/app_policies/main/jieshuo/import-resources/",
@@ -38,7 +37,14 @@ local FOLDERS = {
   { path = ROOT, deep = false, label = "وحدة التخزين الداخلية" }
 }
 
-local EXTENSIONS = { ppk = true, xpk = true, vpk = true }
+local EXTENSIONS = { ppk = true, xpk = true, sbk = true }
+
+local TYPES = {
+  { id = "all", label = "الكل" },
+  { id = "ppk", label = "إضافات" },
+  { id = "xpk", label = "أدوات" },
+  { id = "sbk", label = "مؤثرات صوتية" }
+}
 
 local SORTS = {
   { id = "new", label = "الأحدث" },
@@ -47,13 +53,6 @@ local SORTS = {
   { id = "nameDesc", label = "الاسم تنازليًا" },
   { id = "big", label = "الأكبر حجمًا" },
   { id = "small", label = "الأصغر حجمًا" }
-}
-
-local TYPES = {
-  { id = "all", label = "الكل" },
-  { id = "ppk", label = "إضافات" },
-  { id = "xpk", label = "أدوات" },
-  { id = "vpk", label = "مؤثرات صوتية" }
 }
 
 local currentType = "all"
@@ -86,8 +85,7 @@ end
 
 function addFile(list, file)
   local name = file.getName()
-  local ext = extensionOf(name)
-  if not EXTENSIONS[ext] then return end
+  if not EXTENSIONS[extensionOf(name)] then return end
   table.insert(list, {
     path = file.getAbsolutePath(),
     name = name,
@@ -166,12 +164,17 @@ function dateText(ms)
   return ""
 end
 
-function importFile(path)
+function fileUri(path)
   local uri = nil
   pcall(function() uri = service.getUriForPath(path) end)
   if not uri then
     pcall(function() uri = Uri.fromFile(File(path)) end)
   end
+  return uri
+end
+
+function importFile(path)
+  local uri = fileUri(path)
   if not uri then
     showToast("مش قادر أفتح الملف")
     return false
@@ -184,23 +187,11 @@ function importFile(path)
     pcall(function() intent.setPackage(service.getPackageName()) end)
     service.startActivity(intent)
   end)
-  if not ok then
-    ok = pcall(function()
-      local intent = Intent(Intent.ACTION_VIEW)
-      intent.setDataAndType(uri, "application/octet-stream")
-      intent.addFlags(0x10000000)
-      context.startActivity(intent)
-    end)
-  end
   return ok
 end
 
 function shareFile(item)
-  local uri = nil
-  pcall(function() uri = service.getUriForPath(item.path) end)
-  if not uri then
-    pcall(function() uri = Uri.fromFile(File(item.path)) end)
-  end
+  local uri = fileUri(item.path)
   if not uri then
     showToast("مش قادر أشارك الملف")
     return
@@ -213,15 +204,12 @@ function shareFile(item)
     intent.addFlags(1)
     service.startActivity(intent)
   end)
-  if not ok then
-    showToast("المشاركة فشلت")
-  end
+  if not ok then showToast("المشاركة فشلت") end
 end
 
 function deleteFile(item)
-  local ok = pcall(function()
-    return File(item.path).delete()
-  end)
+  local ok = false
+  pcall(function() ok = File(item.path).delete() end)
   if ok then
     showToast("اتحذف " .. item.name)
     speakFeedback("اتحذف")
@@ -250,7 +238,7 @@ function renameFile(item, newName)
   return ok
 end
 
-function confirmDelete(items, title)
+function twoButtonDialog(title, text, okLabel, onOk)
   local views = {}
   local layout = {
     LinearLayout,
@@ -260,7 +248,7 @@ function confirmDelete(items, title)
     layout_height = "wrap",
     {
       TextView,
-      text = title,
+      text = text,
       textSize = 16,
       textColor = "#333333",
       paddingBottom = "16dp"
@@ -273,7 +261,7 @@ function confirmDelete(items, title)
       {
         Button,
         id = "yesBtn",
-        text = "حذف",
+        text = okLabel,
         layout_width = "0dp",
         layout_weight = "1",
         padding = "10dp",
@@ -291,20 +279,30 @@ function confirmDelete(items, title)
     }
   }
   local dlg = LuaDialog(context)
-  dlg.setTitle("تأكيد الحذف")
+  dlg.setTitle(title)
   dlg.setView(loadlayout(layout, views))
   dlg.setCancelable(true)
   views.yesBtn.onClick = function()
     dlg.dismiss()
-    for _, item in ipairs(items) do
-      deleteFile(item)
-    end
-    if afterDelete then afterDelete() end
+    if onOk then onOk() end
   end
   views.noBtn.onClick = function()
     dlg.dismiss()
   end
   dlg.show()
+end
+
+function confirmImport(item)
+  twoButtonDialog("استيراد", "تستورد " .. item.name .. "؟", "استيراد", function()
+    local ok = importFile(item.path)
+    if ok then
+      showToast("بعتّه لجيشو يستورده")
+      speakFeedback("بعت الملف لجيشو")
+    else
+      showToast("الاستيراد فشل")
+      speakFeedback("الاستيراد فشل")
+    end
+  end)
 end
 
 function showRename(item)
@@ -368,7 +366,7 @@ function showRename(item)
       return
     end
     renameFile(item, newName)
-    if afterRename then afterRename() end
+    if afterChange then afterChange() end
   end
   views.cancelBtn.onClick = function()
     dlg.dismiss()
@@ -377,7 +375,7 @@ function showRename(item)
 end
 
 function showFileMenu(item)
-  local labels = { "تحديد", "حذف", "مشاركة", "إعادة تسمية", "استيراد" }
+  local labels = { "تحديد", "استيراد", "حذف", "مشاركة", "إعادة تسمية" }
   local views = {}
   local layout = {
     LinearLayout,
@@ -396,7 +394,7 @@ function showFileMenu(item)
   for i, label in ipairs(labels) do
     table.insert(layout, {
       Button,
-      id = "b" .. i,
+      id = "m" .. i,
       text = label,
       layout_width = "fill",
       layout_height = "wrap",
@@ -406,7 +404,7 @@ function showFileMenu(item)
   end
   table.insert(layout, {
     Button,
-    id = "bClose",
+    id = "mClose",
     text = "إغلاق",
     layout_width = "fill",
     layout_height = "wrap",
@@ -416,95 +414,30 @@ function showFileMenu(item)
   dlg.setTitle("خيارات الملف")
   dlg.setView(loadlayout(layout, views))
   dlg.setCancelable(true)
-  views.b1.onClick = function()
+  views.m1.onClick = function()
     dlg.dismiss()
-    if onToggleSelect then onToggleSelect(item) end
+    if onSelectToggle then onSelectToggle(item) end
   end
-  views.b2.onClick = function()
-    dlg.dismiss()
-    confirmDelete({ item }, "تحذف " .. item.name .. "؟")
-  end
-  views.b3.onClick = function()
-    dlg.dismiss()
-    shareFile(item)
-  end
-  views.b4.onClick = function()
-    dlg.dismiss()
-    showRename(item)
-  end
-  views.b5.onClick = function()
+  views.m2.onClick = function()
     dlg.dismiss()
     confirmImport(item)
   end
-  views.bClose.onClick = function()
+  views.m3.onClick = function()
     dlg.dismiss()
+    twoButtonDialog("حذف", "تحذف " .. item.name .. "؟", "حذف", function()
+      deleteFile(item)
+      if afterChange then afterChange() end
+    end)
   end
-  dlg.show()
-end
-
-function confirmImport(item)
-  local views = {}
-  local layout = {
-    LinearLayout,
-    orientation = "vertical",
-    padding = "20dp",
-    layout_width = "fill",
-    layout_height = "wrap",
-    {
-      TextView,
-      text = "تستورد " .. item.name .. "؟",
-      textSize = 16,
-      textColor = "#333333",
-      paddingBottom = "6dp"
-    },
-    {
-      TextView,
-      text = item.folder .. " · " .. sizeText(item.size),
-      textSize = 13,
-      textColor = "#666666",
-      paddingBottom = "16dp"
-    },
-    {
-      LinearLayout,
-      orientation = "horizontal",
-      layout_width = "fill",
-      layout_height = "wrap",
-      {
-        Button,
-        id = "yesBtn",
-        text = "استيراد",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "10dp",
-        layout_marginRight = "5dp"
-      },
-      {
-        Button,
-        id = "noBtn",
-        text = "إلغاء",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "10dp",
-        layout_marginLeft = "5dp"
-      }
-    }
-  }
-  local dlg = LuaDialog(context)
-  dlg.setTitle("استيراد")
-  dlg.setView(loadlayout(layout, views))
-  dlg.setCancelable(true)
-  views.yesBtn.onClick = function()
+  views.m4.onClick = function()
     dlg.dismiss()
-    local ok = importFile(item.path)
-    if ok then
-      showToast("بعتّه لجيشو يستورده")
-      speakFeedback("بعت الملف لجيشو")
-    else
-      showToast("الاستيراد فشل")
-      speakFeedback("الاستيراد فشل")
-    end
+    shareFile(item)
   end
-  views.noBtn.onClick = function()
+  views.m5.onClick = function()
+    dlg.dismiss()
+    showRename(item)
+  end
+  views.mClose.onClick = function()
     dlg.dismiss()
   end
   dlg.show()
@@ -527,57 +460,9 @@ end
 
 function askUpdate(online, newCode)
   runOnUi(function()
-    local uviews = {}
-    local ulayout = {
-      LinearLayout,
-      orientation = "vertical",
-      padding = "20dp",
-      layout_width = "fill",
-      layout_height = "wrap",
-      {
-        TextView,
-        text = "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟",
-        textSize = 16,
-        textColor = "#333333",
-        paddingBottom = "16dp"
-      },
-      {
-        LinearLayout,
-        orientation = "horizontal",
-        layout_width = "fill",
-        layout_height = "wrap",
-        {
-          Button,
-          id = "yesBtn",
-          text = "تحديث",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginRight = "5dp"
-        },
-        {
-          Button,
-          id = "noBtn",
-          text = "بعدين",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginLeft = "5dp"
-        }
-      }
-    }
-    local udlg = LuaDialog(context)
-    udlg.setTitle("فيه تحديث")
-    udlg.setView(loadlayout(ulayout, uviews))
-    udlg.setCancelable(true)
-    uviews.yesBtn.onClick = function()
-      udlg.dismiss()
+    twoButtonDialog("فيه تحديث", "النسخة " .. online .. " نزلت. أحدّث دلوقتي؟", "تحديث", function()
       performUpdate(newCode, online)
-    end
-    uviews.noBtn.onClick = function()
-      udlg.dismiss()
-    end
-    udlg.show()
+    end)
   end)
 end
 
@@ -646,38 +531,21 @@ function showMain()
     return out
   end
 
-  local render = nil
-
-  function afterDelete()
-    if render then render() end
-  end
-
-  function afterRename()
-    if render then render() end
-  end
-
-  function onToggleSelect(item)
-    selected[item.path] = not selected[item.path]
-    if selected[item.path] then
-      speakFeedback("اتحدد")
-    else
-      speakFeedback("اتلغى التحديد")
+  local function allSelectedNow()
+    if #listFiles == 0 then return false end
+    for _, item in ipairs(listFiles) do
+      if not selected[item.path] then return false end
     end
-    if render then render() end
+    return true
   end
 
-  local function applyFilter()
-    listFiles = {}
-    for _, item in ipairs(allFiles) do
-      if currentType == "all" or extensionOf(item.name) == currentType then
-        table.insert(listFiles, item)
-      end
-    end
-    sortList(listFiles, currentSort)
-  end
-
-  render = function()
+  local render = function()
     views.listLayout.removeAllViews()
+    if allSelectedNow() then
+      views.selectAllBtn.setText("إلغاء تحديد الكل")
+    else
+      views.selectAllBtn.setText("تحديد الكل")
+    end
     if #listFiles == 0 then
       local empty = TextView(context)
       empty.setText("مفيش ملفات هنا")
@@ -705,6 +573,30 @@ function showMain()
       })
       views.listLayout.addView(btn)
     end
+  end
+
+  function afterChange()
+    render()
+  end
+
+  function onSelectToggle(item)
+    selected[item.path] = not selected[item.path]
+    if selected[item.path] then
+      speakFeedback("اتحدد")
+    else
+      speakFeedback("اتلغى التحديد")
+    end
+    render()
+  end
+
+  local function applyFilter()
+    listFiles = {}
+    for _, item in ipairs(allFiles) do
+      if currentType == "all" or extensionOf(item.name) == currentType then
+        table.insert(listFiles, item)
+      end
+    end
+    sortList(listFiles, currentSort)
   end
 
   local layout = {
@@ -739,7 +631,7 @@ function showMain()
       orientation = "horizontal",
       layout_width = "fill",
       layout_height = "wrap",
-      layout_marginBottom = "4dp",
+      layout_marginBottom = "6dp",
       {
         Button,
         id = "scanBtn",
@@ -748,51 +640,6 @@ function showMain()
         layout_weight = "1",
         padding = "8dp",
         layout_marginRight = "4dp"
-      },
-      {
-        Button,
-        id = "selectAllBtn",
-        text = "تحديد الكل",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginLeft = "2dp",
-        layout_marginRight = "2dp"
-      },
-      {
-        Button,
-        id = "clearListBtn",
-        text = "مسح القائمة",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginLeft = "4dp"
-      }
-    },
-    {
-      LinearLayout,
-      orientation = "horizontal",
-      layout_width = "fill",
-      layout_height = "wrap",
-      layout_marginBottom = "6dp",
-      {
-        Button,
-        id = "importSelBtn",
-        text = "استيراد المحدد",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginRight = "4dp"
-      },
-      {
-        Button,
-        id = "deleteSelBtn",
-        text = "حذف المحدد",
-        layout_width = "0dp",
-        layout_weight = "1",
-        padding = "8dp",
-        layout_marginLeft = "2dp",
-        layout_marginRight = "2dp"
       },
       {
         Button,
@@ -818,13 +665,63 @@ function showMain()
       }
     },
     {
-      Button,
-      id = "exitBtn",
-      text = "خروج",
+      LinearLayout,
+      orientation = "horizontal",
       layout_width = "fill",
       layout_height = "wrap",
       layout_marginTop = "6dp",
-      padding = "8dp"
+      {
+        Button,
+        id = "deleteSelBtn",
+        text = "حذف المحدد",
+        layout_width = "0dp",
+        layout_weight = "1",
+        textSize = "12sp",
+        padding = "6dp",
+        layout_marginRight = "3dp"
+      },
+      {
+        Button,
+        id = "clearListBtn",
+        text = "مسح الكل",
+        layout_width = "0dp",
+        layout_weight = "1",
+        textSize = "12sp",
+        padding = "6dp",
+        layout_marginLeft = "1dp",
+        layout_marginRight = "1dp"
+      },
+      {
+        Button,
+        id = "importSelBtn",
+        text = "استيراد المحدد",
+        layout_width = "0dp",
+        layout_weight = "1",
+        textSize = "12sp",
+        padding = "6dp",
+        layout_marginLeft = "1dp",
+        layout_marginRight = "1dp"
+      },
+      {
+        Button,
+        id = "selectAllBtn",
+        text = "تحديد الكل",
+        layout_width = "0dp",
+        layout_weight = "1",
+        textSize = "12sp",
+        padding = "6dp",
+        layout_marginLeft = "3dp"
+      }
+    },
+    {
+      Button,
+      id = "exitBtn",
+      text = "خروج",
+      layout_width = "wrap",
+      layout_height = "wrap",
+      layout_gravity = "center",
+      layout_marginTop = "6dp",
+      padding = "10dp"
     }
   }
 
@@ -888,11 +785,7 @@ function showMain()
       showToast("مفيش ملفات")
       return
     end
-    local allSelected = true
-    for _, item in ipairs(listFiles) do
-      if not selected[item.path] then allSelected = false end
-    end
-    if allSelected then
+    if allSelectedNow() then
       selected = {}
       speakFeedback("اتلغى تحديد الكل")
     else
@@ -921,61 +814,13 @@ function showMain()
       confirmImport(items[1])
       return
     end
-    local views2 = {}
-    local l2 = {
-      LinearLayout,
-      orientation = "vertical",
-      padding = "20dp",
-      layout_width = "fill",
-      layout_height = "wrap",
-      {
-        TextView,
-        text = "تستورد " .. #items .. " ملف؟",
-        textSize = 16,
-        textColor = "#333333",
-        paddingBottom = "16dp"
-      },
-      {
-        LinearLayout,
-        orientation = "horizontal",
-        layout_width = "fill",
-        layout_height = "wrap",
-        {
-          Button,
-          id = "yesBtn",
-          text = "استيراد",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginRight = "5dp"
-        },
-        {
-          Button,
-          id = "noBtn",
-          text = "إلغاء",
-          layout_width = "0dp",
-          layout_weight = "1",
-          padding = "10dp",
-          layout_marginLeft = "5dp"
-        }
-      }
-    }
-    local dlg = LuaDialog(context)
-    dlg.setTitle("استيراد المحدد")
-    dlg.setView(loadlayout(l2, views2))
-    dlg.setCancelable(true)
-    views2.yesBtn.onClick = function()
-      dlg.dismiss()
+    twoButtonDialog("استيراد المحدد", "تستورد " .. #items .. " ملف؟", "استيراد", function()
       for _, item in ipairs(items) do
         importFile(item.path)
       end
       showToast("بعتّ " .. #items .. " ملف لجيشو")
       speakFeedback("بعت الملفات لجيشو")
-    end
-    views2.noBtn.onClick = function()
-      dlg.dismiss()
-    end
-    dlg.show()
+    end)
   end
 
   views.deleteSelBtn.onClick = function()
@@ -985,7 +830,15 @@ function showMain()
       speakFeedback("مفيش حاجة محددة")
       return
     end
-    confirmDelete(items, "تحذف " .. #items .. " ملف من الجهاز؟")
+    twoButtonDialog("حذف", "تحذف " .. #items .. " ملف من الجهاز؟", "حذف", function()
+      for _, item in ipairs(items) do
+        deleteFile(item)
+      end
+      allFiles = scanAll()
+      selected = {}
+      applyFilter()
+      render()
+    end)
   end
 
   views.deleteAllBtn.onClick = function()
@@ -993,7 +846,15 @@ function showMain()
       showToast("مفيش ملفات")
       return
     end
-    confirmDelete(listFiles, "تحذف كل الملفات دي من الجهاز؟ عددها " .. #listFiles)
+    twoButtonDialog("حذف", "تحذف كل الملفات دي من الجهاز؟ عددها " .. #listFiles, "حذف", function()
+      for _, item in ipairs(listFiles) do
+        deleteFile(item)
+      end
+      allFiles = scanAll()
+      selected = {}
+      applyFilter()
+      render()
+    end)
   end
 
   views.exitBtn.onClick = function()
